@@ -28,11 +28,15 @@ def load_adapter(name: str, modeleval_dir: Path, device: str):
     return importlib.import_module(f"adapters.{name}").Adapter(device)
 
 
-def class_scores(result: dict) -> dict[str, float]:
-    """Per-label probabilities; adapters without the scores key count their winning label as certain."""
-    if result.get("scores"):
-        return dict(result["scores"])
-    return {result["class"]: 1.0} if result.get("class") else {}
+def class_scores(result: dict | list[dict]) -> dict[str, float]:
+    """Per-label probabilities over one result or a list of them (highest wins); a result without the scores key
+    counts its winning label as certain."""
+    out: dict[str, float] = {}
+    for r in as_list(result):
+        scores = dict(r["scores"]) if r.get("scores") else ({r["class"]: 1.0} if r.get("class") else {})
+        for label, score in scores.items():
+            out[label] = max(out.get(label, 0.0), float(score))
+    return out
 
 
 _warned: set[str] = set()

@@ -20,6 +20,13 @@ def test_missing_scores_fallback():
     assert class_scores({"class": None, "azimuth": 10.0, "distance": None}) == {}
 
 
+def test_class_scores_of_a_list():
+    # Trained heads (Saved/ModelEval/adapters/head.py) return one dict per picked class, each with all scores.
+    results = [{"class": "Door", "scores": {"Door": 0.9, "Voice": 0.2}}, {"class": "Voice", "scores": {"Door": 0.9, "Voice": 0.6}},
+               {"class": "Gunshot"}]
+    assert class_scores(results) == {"Door": 0.9, "Voice": 0.6, "Gunshot": 1.0}
+
+
 def test_as_list():
     one = {"class": "Door"}
     assert as_list(one) == [one]

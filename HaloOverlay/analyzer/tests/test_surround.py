@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from halo_analyzer.surround import LAYOUT_51, LAYOUT_71, layout_for, surround_peaks
+from halo_analyzer.surround import LAYOUT_51, LAYOUT_71, layout_for, steer, surround_peaks
 from synth import noise, pan_71
 
 
@@ -18,6 +18,15 @@ def test_single_source_angles(az):
 def test_51_rear():
     peaks = surround_peaks(pan_71(noise(), 110.0, LAYOUT_51), 48000)
     assert peaks and err(peaks[0][0], 110.0) <= 10.0
+
+
+def test_steer_keeps_the_facing_source():
+    a, b = noise(seed=1), noise(seed=2)
+    mix = pan_71(a, 60.0, LAYOUT_71) + pan_71(b, -120.0, LAYOUT_71)
+    toward_a, toward_b = steer(mix, 60.0)[:, 0], steer(mix, -120.0)[:, 0]
+    assert steer(mix, 60.0).shape == (len(a), 1)
+    assert abs(np.corrcoef(toward_a, a)[0, 1]) > 0.99 and abs(np.corrcoef(toward_a, b)[0, 1]) < 0.05
+    assert abs(np.corrcoef(toward_b, b)[0, 1]) > 0.99 and abs(np.corrcoef(toward_b, a)[0, 1]) < 0.05
 
 
 def test_two_sources_two_peaks():

@@ -3,3 +3,9 @@ PyAudioWPatch==0.2.12.9
 pytest==9.2.0
 scipy==1.18.1
 soundfile==0.14.0
+# Model adapters in Saved/ModelEval (trained heads import pandas; CLAP needs transformers).
+# torch/torchaudio are CUDA 12.6 builds: pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu126
+pandas==3.1.1
+torch==2.14.1
+torchaudio==2.11.0
+transformers==5.24.1

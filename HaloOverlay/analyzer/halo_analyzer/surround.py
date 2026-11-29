@@ -11,6 +11,17 @@ def layout_for(channels: int) -> dict | None:
     return {8: LAYOUT_71, 6: LAYOUT_51}.get(channels)
 
 
+def steer(window: np.ndarray, az: float, sharpness: float = 4.0) -> np.ndarray:
+    """Mono mix (n, 1) of the speakers facing az, weighted cos(angle off az)^sharpness, so a classifier hears mostly
+    the sound from that direction. Speakers more than 90 degrees off and the LFE are left out."""
+    layout = layout_for(window.shape[1])
+    gains = np.zeros(window.shape[1], np.float32)
+    for ch, angle in layout.items():
+        if angle is not None:
+            gains[ch] = max(0.0, np.cos(np.radians(angle - az))) ** sharpness
+    return (window @ gains / gains.sum())[:, None]
+
+
 def surround_peaks(window: np.ndarray, sr: int, n_bands: int = 24, max_peaks: int = 3) -> list[tuple[float, float]]:
     """(azimuth, share of energy) per direction peak, strongest first. [] for silence or an unknown layout."""
     layout = layout_for(window.shape[1])

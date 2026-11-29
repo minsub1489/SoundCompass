@@ -7,7 +7,7 @@ from .adapters import as_list, class_scores, overlay_scores, to_overlay
 from .distance import LevelDistance, peak_db
 from .gate import ClassGate, OnsetGate
 from .protocol import Event
-from .surround import layout_for, surround_peaks
+from .surround import layout_for, steer, surround_peaks
 from .tracker import Detection, Tracker
 
 
@@ -22,6 +22,7 @@ class AnalyzerConfig:
     near_db: float = 6.0                                          # LevelDistance bin edges below the reference
     mid_db: float = 18.0
     onset_grace_s: float = 0.5                                    # new classes may start this long after an onset
+    silence_db: float = -75.0                                     # 1 s window power (dBFS, summed over channels) below this is silence
     class_map: dict[str, str] = field(default_factory=dict)       # model label -> overlay class (adapters.py)
 
 
@@ -40,13 +41,27 @@ class Analyzer:
         self.active = False
         self.new_until = float("-inf")
 
-    def _directions(self, window, sr, mode, chosen):
-        """[(az, fb, dist_m) or None] per chosen class."""
+    def _scores(self, mono, sr):
+        return overlay_scores(class_scores(self.classifier.predict(mono, sr)), self.config.class_map)
+
+    def _choose(self, scores, tracked):
+        """(score, class) that pass their threshold, best first; outside an onset's grace only tracked classes."""
+        return sorted(((s, c) for c, s in scores.items()
+                       if self.classes.passes(c, s) and (tracked is None or c in tracked)), reverse=True)
+
+    def _surround(self, window, sr, tracked):
+        """Each direction peak classified on the speakers facing it, so a class keeps the direction it came from."""
+        out = []
+        for az, _ in surround_peaks(window, sr):
+            chosen = self._choose(self._scores(steer(window, az), sr), tracked)
+            if chosen:
+                out.append((chosen[0][0], chosen[0][1], (az, 1.0, None)))
+        return sorted(out, reverse=True)
+
+    def _directions(self, window, sr, chosen):
+        """[(az, fb, dist_m) or None] per chosen class, for stereo and mono devices."""
         if window.shape[1] == 1:
             return [(0.0, 0.0, None)] * len(chosen)  # mono device: no direction at all
-        if mode == "surround":
-            peaks = surround_peaks(window, sr)
-            return [((peaks[k] if k < len(peaks) else peaks[0])[0], 1.0, None) if peaks else None for k in range(len(chosen))]
         if self.spatial is None:
             return [None] * len(chosen)
         fb = self.config.fb.get(self.spatial_name, 0.0)
@@ -62,21 +77,26 @@ class Analyzer:
     def process(self, window: np.ndarray, sr: int, t: float) -> tuple[str, list[Event]]:
         window = np.asarray(window, dtype=np.float32)
         mode = "surround" if layout_for(window.shape[1]) else "stereo"
-        if self.onset.update(window, sr):
+        onset = self.onset.update(window, sr)
+        if 10.0 * np.log10(np.mean(np.sum(window ** 2, axis=1)) + 1e-12) < self.config.silence_db:
+            # Embeddings ignore level, so an inaudible reverb tail would still score like the sound itself.
+            self.tracker.assign([])
+            self.active = False
+            return mode, []
+        if onset:
             self.new_until = t + self.config.onset_grace_s
         allow_new = t <= self.new_until  # the onset hop holds only 0.1 s of the sound: let its class pass a bit later
         if not allow_new and not self.active:
             self.tracker.assign([])
             return mode, []
 
-        scores = overlay_scores(class_scores(self.classifier.predict(window.mean(axis=1, keepdims=True), sr)),
-                                self.config.class_map)
         # Outside an onset's grace period only sounds already being tracked may continue.
         tracked = None if allow_new else {d.cls for _, d in self.tracker.previous}
-        chosen = sorted(((s, c) for c, s in scores.items()
-                         if self.classes.passes(c, s) and (tracked is None or c in tracked)), reverse=True)
-        chosen = chosen[:self.config.max_events]
-        kept = [(score, cls, d) for (score, cls), d in zip(chosen, self._directions(window, sr, mode, chosen)) if d]
+        if mode == "surround":
+            kept = self._surround(window, sr, tracked)[:self.config.max_events]
+        else:
+            chosen = self._choose(self._scores(window.mean(axis=1, keepdims=True), sr), tracked)[:self.config.max_events]
+            kept = [(score, cls, d) for (score, cls), d in zip(chosen, self._directions(window, sr, chosen)) if d]
         detections = []
         for score, cls, (az, fb, dist_m) in kept:
             detections.append((score, cls, az if fb >= 1.0 else _fold_front(az), fb, dist_m))

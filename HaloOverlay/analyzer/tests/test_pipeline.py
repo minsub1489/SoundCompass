@@ -170,6 +170,46 @@ def test_no_new_class_after_grace():
     assert analyzer.process(steady, SR, 4.5)[1] == []                 # long after the last onset: too late
 
 
+def test_head_adapter_list_result():
+    """Trained heads return a list of dicts; every picked class of the mix becomes an event (mono device)."""
+    classifier = load_adapter("fake_head_classifier", FAKE, "cpu")
+    analyzer = Analyzer(classifier, None, None, AnalyzerConfig(default_threshold=0.5))
+    _, events = feed(analyzer, silence(1) + [burst(1)])[-1]
+    assert sorted(e.cls for e in events) == ["Door", "Voice"]
+
+
+def test_surround_class_goes_with_its_direction():
+    """Noise at +60 and a tone at -120 at once: each direction is classified on its own speakers."""
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+
+    def by_sound(audio, sr):  # the tone is the Alarm, anything noisy the Door
+        spectrum = np.abs(np.fft.rfft(audio[:, 0])) ** 2
+        tonal = spectrum.max() / spectrum.sum() > 0.05  # steered tone: 0.2, steered noise: < 0.001
+        return {"class": None, "scores": {"Alarm": 0.9 if tonal else 0.1, "Door": 0.1 if tonal else 0.9}}
+
+    classifier.predict = by_sound
+    analyzer = Analyzer(classifier, None, None, AnalyzerConfig(default_threshold=0.5))
+    tail = np.zeros(SR, np.float32)
+    tone = tail.copy()
+    tail[-int(0.2 * SR):] = noise(0.2, seed=3)
+    tone[-int(0.2 * SR):] = 0.3 * np.sin(2 * np.pi * 1000.0 * np.arange(int(0.2 * SR)) / SR)
+    window = pan_71(tail, 60.0, LAYOUT_71) + pan_71(tone, -120.0, LAYOUT_71)
+    _, events = feed(analyzer, silence(8) + [window])[-1]
+    got = {e.cls: e.az for e in events}
+    assert set(got) == {"Door", "Alarm"}
+    assert abs(got["Door"] - 60.0) <= 15.0 and abs((got["Alarm"] + 120.0 + 180.0) % 360.0 - 180.0) <= 15.0
+
+
+def test_inaudible_tail_ends_the_track():
+    analyzer, classifier, _ = make(spatial=False)
+    loud = burst(8, 40.0)
+    assert feed(analyzer, silence(8) + [loud])[-1][1] != []
+    calls = classifier.calls
+    tail = loud * 10 ** (-80 / 20)  # same sound 80 dB down: far below the -75 dBFS floor
+    assert analyzer.process(tail, SR, 0.4)[1] == []
+    assert classifier.calls == calls and not analyzer.active
+
+
 def test_class_map_renames_model_labels():
     """A model with its own labels: the class and its direction both go through class_map."""
     analyzer, classifier, spatial = make(fb={"fake_spatial": 1.0}, class_map={"Hiss": "Throwable"})
