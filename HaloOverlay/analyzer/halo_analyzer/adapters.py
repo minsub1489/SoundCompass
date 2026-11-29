@@ -20,9 +20,12 @@ from .protocol import CLASSES
 
 
 def load_adapter(name: str, modeleval_dir: Path, device: str):
+    """Built-in adapters (halo_analyzer/models) first, then `<modeleval_dir>/adapters`."""
+    if (Path(__file__).parent / "models" / f"{name}.py").exists():
+        return importlib.import_module(f"halo_analyzer.models.{name}").Adapter(device)
     root = Path(modeleval_dir).resolve()
     if not (root / "adapters" / f"{name}.py").exists():
-        raise SystemExit(f"no adapter {name!r}: expected {root / 'adapters' / (name + '.py')}")
+        raise SystemExit(f"no adapter {name!r} in halo_analyzer/models or {root / 'adapters'}")
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))  # adapters import each other as adapters._common
     return importlib.import_module(f"adapters.{name}").Adapter(device)
