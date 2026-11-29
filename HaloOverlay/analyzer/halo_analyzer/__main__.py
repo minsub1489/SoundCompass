@@ -1,7 +1,7 @@
-"""python -m halo_analyzer --input loopback|<wav> --classifier head_clap_general --spatial gcc_phat|none --ports 47800[,47801]
+"""python -m halo_analyzer --input loopback|<wav> --classifier head_efficientat_mn10_game --spatial gcc_phat|none --ports 47800[,47801]
 
-The default classifier wants a GPU (CLAP about 60 ms a window on CUDA, about 340 ms on CPU); on CPU use
---classifier head_efficientat_mn10 (about 40 ms), which recognises gunshots far less often.
+The default classifier is EfficientAT mn10 with a head trained on the public scenes plus sounds rendered by UE
+(Saved/ModelEval/diagnosis/train_game_head.py); about 17 ms a window on CUDA, 40 ms on CPU.
 """
 import argparse
 import json
@@ -29,7 +29,7 @@ def resolve_device(device: str) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input", default="loopback", help="loopback or a WAV file played in real time")
-    ap.add_argument("--classifier", default="head_clap_general")
+    ap.add_argument("--classifier", default="head_efficientat_mn10_game")
     ap.add_argument("--spatial", default="gcc_phat", help="spatial adapter name, or none")
     ap.add_argument("--modeleval", type=Path, default=HERE.parents[2] / "Saved" / "ModelEval")
     ap.add_argument("--device", default="auto")
