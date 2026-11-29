@@ -210,6 +210,36 @@ def test_inaudible_tail_ends_the_track():
     assert classifier.calls == calls and not analyzer.active
 
 
+def test_class_delay_waits_after_onset():
+    analyzer, classifier, _ = make(spatial=False, class_delay_s=0.2)
+    loud = burst(8, 40.0)
+    assert feed(analyzer, silence(8) + [loud])[-1][1] == []         # onset at t=0.3: too early to name the class
+    assert classifier.calls == 0
+    steady = np.repeat(loud[-4800:], 10, axis=0)
+    assert analyzer.process(steady, SR, 0.4)[1] == []
+    assert [e.cls for e in analyzer.process(steady, SR, 0.5)[1]] == ["Door"]
+
+
+def test_onsets_inside_grace_do_not_push_the_decision_back():
+    analyzer, _, _ = make(spatial=False, class_delay_s=0.2)
+    feed(analyzer, silence(8) + [burst(8, 40.0)])                     # onset at t=0.3
+    louder = burst(8, 40.0, seed=1) * 8.0                             # another onset at t=0.4, inside the grace
+    assert analyzer.onset.update(louder, SR)
+    assert analyzer.process(louder * 8.0, SR, 0.5)[1] != []           # still due at 0.3 + 0.2
+
+
+def test_new_sound_is_classified_from_its_onset():
+    """The classifier gets the audio since the onset at the front of the window, like the training chunks."""
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+    seen = []
+    classifier.predict = lambda audio, sr: seen.append(audio.copy()) or {"class": "Door", "scores": {"Door": 0.9}}
+    analyzer = Analyzer(classifier, None, None, AnalyzerConfig())
+    feed(analyzer, silence(1) + [burst(1)])                           # onset at t=0.1, burst in the last 0.2 s
+    clip = seen[-1][:, 0]
+    n = int(0.15 * SR)
+    assert np.abs(clip[:n]).max() > 0 and not clip[n:].any()          # last 0.15 s moved to the front, rest zero
+
+
 def test_class_map_renames_model_labels():
     """A model with its own labels: the class and its direction both go through class_map."""
     analyzer, classifier, spatial = make(fb={"fake_spatial": 1.0}, class_map={"Hiss": "Throwable"})

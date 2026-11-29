@@ -22,6 +22,7 @@ class AnalyzerConfig:
     near_db: float = 6.0                                          # LevelDistance bin edges below the reference
     mid_db: float = 18.0
     onset_grace_s: float = 0.5                                    # new classes may start this long after an onset
+    class_delay_s: float = 0.0                                    # ...but not before this: let the window fill with the sound
     silence_db: float = -75.0                                     # 1 s window power (dBFS, summed over channels) below this is silence
     class_map: dict[str, str] = field(default_factory=dict)       # model label -> overlay class (adapters.py)
 
@@ -39,7 +40,18 @@ class Analyzer:
         self.tracker = Tracker()
         self.bins: dict[int, str | None] = {}
         self.active = False
-        self.new_until = float("-inf")
+        self.new_from = self.new_until = self.onset_t = float("-inf")
+
+    def _since_onset(self, window, sr, t):
+        """The window from 50 ms before the onset hop, moved to the front and zero-padded: the heads were trained on
+        chunks that start just before the sound (train_head.py), while a live window has a new sound at its end and
+        older sounds in front of it. The whole window once the sound fills it."""
+        n = int(round((t - self.onset_t + 0.15) * sr))
+        if n >= len(window):
+            return window
+        clip = np.zeros_like(window)
+        clip[:n] = window[-n:]
+        return clip
 
     def _scores(self, mono, sr):
         return overlay_scores(class_scores(self.classifier.predict(mono, sr)), self.config.class_map)
@@ -49,11 +61,11 @@ class Analyzer:
         return sorted(((s, c) for c, s in scores.items()
                        if self.classes.passes(c, s) and (tracked is None or c in tracked)), reverse=True)
 
-    def _surround(self, window, sr, tracked):
+    def _surround(self, window, clip, sr, tracked):
         """Each direction peak classified on the speakers facing it, so a class keeps the direction it came from."""
         out = []
         for az, _ in surround_peaks(window, sr):
-            chosen = self._choose(self._scores(steer(window, az), sr), tracked)
+            chosen = self._choose(self._scores(steer(clip, az), sr), tracked)
             if chosen:
                 out.append((chosen[0][0], chosen[0][1], (az, 1.0, None)))
         return sorted(out, reverse=True)
@@ -84,18 +96,22 @@ class Analyzer:
             self.active = False
             return mode, []
         if onset:
+            if t > self.new_until:  # a new sound; onsets inside an open grace (steps, bursts) do not push the decision back
+                self.new_from, self.onset_t = t + self.config.class_delay_s, t
             self.new_until = t + self.config.onset_grace_s
-        allow_new = t <= self.new_until  # the onset hop holds only 0.1 s of the sound: let its class pass a bit later
+        # The onset hop holds only 0.1 s of the sound: its class is decided from class_delay_s until the grace ends.
+        allow_new = self.new_from <= t <= self.new_until
         if not allow_new and not self.active:
             self.tracker.assign([])
             return mode, []
 
         # Outside an onset's grace period only sounds already being tracked may continue.
         tracked = None if allow_new else {d.cls for _, d in self.tracker.previous}
+        clip = self._since_onset(window, sr, t)
         if mode == "surround":
-            kept = self._surround(window, sr, tracked)[:self.config.max_events]
+            kept = self._surround(window, clip, sr, tracked)[:self.config.max_events]
         else:
-            chosen = self._choose(self._scores(window.mean(axis=1, keepdims=True), sr), tracked)[:self.config.max_events]
+            chosen = self._choose(self._scores(clip.mean(axis=1, keepdims=True), sr), tracked)[:self.config.max_events]
             kept = [(score, cls, d) for (score, cls), d in zip(chosen, self._directions(window, sr, chosen)) if d]
         detections = []
         for score, cls, (az, fb, dist_m) in kept:
