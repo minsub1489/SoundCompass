@@ -1,5 +1,7 @@
 # Halo 오버레이 표시부 구현 계획
 
+**Status (2026-11-30):** Task 1~7은 구현되어 있습니다. C++ 테스트 7/7을 통합 트리에서 새로 빌드해 통과했고(`selftest_window` 포함), UE Development/Shipping 빌드와 `SoundCompass.Overlay.Sender`/`SoundHalo.Geometry` 자동화 테스트도 통과했습니다. 화면 확인(Task 6 Step 5)과 PIE 통합 확인(Task 7 Step 5)은 아직 사용자 확인이 없습니다. 아래 체크박스는 당시 기록을 그대로 둡니다.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 게임 밖에서 UDP로 받은 소리 이벤트를 게임 안 Sound Halo와 같은 규칙으로 그리는 투명 오버레이를 만들고, 언리얼 테스트 맵이 정답 이벤트를 같은 형식으로 보내게 합니다.

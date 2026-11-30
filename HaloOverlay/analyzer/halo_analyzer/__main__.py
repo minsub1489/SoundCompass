@@ -5,11 +5,12 @@ The default classifier is EfficientAT mn10 with a head trained on the public sce
 """
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
 from .adapters import load_adapter
-from .audio import FileSource, LoopbackSource, Windower
+from .audio import FileSource, LoopbackSource, RealtimeWindows, Windower
 from .pipeline import Analyzer, AnalyzerConfig
 from .protocol import Sender, encode
 
@@ -26,6 +27,54 @@ def resolve_device(device: str) -> str:
         return "cpu"
 
 
+def load_config(path: Path) -> AnalyzerConfig:
+    if not path.exists():
+        print(f"halo_analyzer: config {path} not found, using defaults", file=sys.stderr)
+        return AnalyzerConfig()
+    return AnalyzerConfig(**json.loads(path.read_text(encoding="utf-8")))
+
+
+def input_error(path: Path) -> str | None:
+    """A clear reason the WAV cannot be used, or None."""
+    if not path.is_file():
+        return f"input WAV not found: {path}"
+    import soundfile as sf
+    try:
+        sf.info(str(path))
+    except (OSError, RuntimeError) as exc:
+        return f"cannot read input WAV {path}: {exc}"
+    return None
+
+
+def process_stream(source, windower, analyzer, sender, policy=None, clock=time.perf_counter, rewind_s=0.1):
+    """Analyse the newest window and skip stale buffered audio when the analyzer falls behind real time.
+
+    The source is read without analysis until the audio clock reaches wall time (minus one hop), so a slow hop
+    drops stale windows instead of queueing them. RealtimeWindows still guards a push that returns several.
+    """
+    policy = policy if policy is not None else RealtimeWindows()
+    start = clock()
+    blocks, audio_t, finished = iter(source), 0.0, False
+    while not finished:
+        pending, sr = [], None
+        while True:
+            try:
+                block, sr = next(blocks)
+            except StopIteration:
+                finished = True
+                break
+            audio_t += len(block) / sr
+            pending += windower.push(block, sr)
+            if audio_t >= clock() - start - rewind_s:
+                break
+        if sr is not None:
+            for window in policy.latest(pending):
+                t = clock() - start
+                mode, events = analyzer.process(window, sr, t)
+                sender.send(encode(events, mode, t))
+    return policy
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input", default="loopback", help="loopback or a WAV file played in real time")
@@ -37,7 +86,12 @@ def main(argv=None) -> int:
     ap.add_argument("--config", type=Path, default=HERE.parent / "analyzer.json")
     args = ap.parse_args(argv)
 
-    config = AnalyzerConfig(**json.loads(args.config.read_text(encoding="utf-8"))) if args.config.exists() else AnalyzerConfig()
+    if args.input != "loopback":
+        problem = input_error(Path(args.input))
+        if problem is not None:
+            print(f"halo_analyzer: {problem}", file=sys.stderr)
+            return 2
+    config = load_config(args.config)
     device = resolve_device(args.device)
     classifier = load_adapter(args.classifier, args.modeleval, device)
     if args.spatial == "none":
@@ -49,14 +103,8 @@ def main(argv=None) -> int:
     analyzer = Analyzer(classifier, spatial, None if spatial is None else args.spatial, config)
     source = LoopbackSource() if args.input == "loopback" else FileSource(Path(args.input))
     sender = Sender([int(p) for p in args.ports.split(",")])
-    windower = Windower()
-    start = time.perf_counter()
     try:
-        for block, sr in source:
-            for window in windower.push(block, sr):
-                t = time.perf_counter() - start
-                mode, events = analyzer.process(window, sr, t)
-                sender.send(encode(events, mode, t))
+        process_stream(source, Windower(), analyzer, sender)
     except KeyboardInterrupt:
         pass
     return 0

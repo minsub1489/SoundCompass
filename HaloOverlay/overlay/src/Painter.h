@@ -15,6 +15,9 @@
 
 namespace halo
 {
+/** "5m" for a closed range ring, "40m+" for the outer dashed one. */
+std::wstring RangeRingLabel(float meters, bool openEnded);
+
 struct PaintParams
 {
     Vec2 sizePixels;
@@ -22,6 +25,7 @@ struct PaintParams
     bool labels = false;
     double now = 0.0;
     float dpiScale = 1.0f;  // monitor DPI / 96; sizes below are in 96-DPI units like the in-game Slate widget
+    VehicleIcon vehicleIcon = VehicleIcon::Wheel;
 };
 
 /**

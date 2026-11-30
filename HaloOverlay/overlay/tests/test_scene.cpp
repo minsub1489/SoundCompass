@@ -59,6 +59,44 @@ static void same_id_is_one_track()
     CHECK(!marks.empty() && Near(marks[0].onsetAge, 0.4, 1e-3));
 }
 
+static void stale_tracks_pruned_without_messages()
+{
+    // The sender stops entirely: nothing calls Apply, but the redraw tick must still drop the track.
+    Scene scene;
+    scene.Apply(Msg({Ev(1, "Gunshot", 10)}), 0.0);
+    CHECK(scene.TrackCount() == 1);
+    scene.Tick(1.0);
+    CHECK(scene.TrackCount() == 1); // still fading
+    scene.Tick(1.41);              // hold + fade are over
+    CHECK(scene.TrackCount() == 0);
+    CHECK(scene.Snapshot(1.41).empty());
+    CHECK(scene.Idle(1.41));
+}
+
+static void same_id_different_class_not_merged()
+{
+    // Sender ids are only unique within a class; id 7 reused by another class is another sound.
+    Scene scene;
+    scene.Apply(Msg({Ev(7, "Footstep", 10)}), 0.0);
+    scene.Apply(Msg({Ev(7, "Gunshot", 10)}), 0.1);
+    CHECK(scene.Snapshot(0.1).size() == 2);
+}
+
+static void zero_id_does_not_merge_different_classes()
+{
+    // id 0 means "no stable id": it must never act as a shared key.
+    Scene scene;
+    scene.Apply(Msg({Ev(0, "Door", 10), Ev(0, "Gunshot", 10)}), 0.0);
+    CHECK(scene.Snapshot(0.0).size() == 2);
+}
+
+static void zero_id_same_class_still_merges_by_angle()
+{
+    Scene scene;
+    scene.Apply(Msg({Ev(0, "Footstep", 10), Ev(0, "Footstep", 15)}), 0.0);
+    CHECK(scene.Snapshot(0.0).size() == 1);
+}
+
 static void merge_across_wrap()
 {
     Scene scene;
@@ -194,6 +232,10 @@ int main()
     RUN(event_appears_then_settles);
     RUN(sender_stops_marks_fade_out);
     RUN(same_id_is_one_track);
+    RUN(stale_tracks_pruned_without_messages);
+    RUN(same_id_different_class_not_merged);
+    RUN(zero_id_does_not_merge_different_classes);
+    RUN(zero_id_same_class_still_merges_by_angle);
     RUN(merge_across_wrap);
     RUN(different_class_not_merged);
     RUN(mirror_when_front_back_unknown);

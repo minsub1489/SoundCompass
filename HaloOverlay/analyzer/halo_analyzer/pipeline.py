@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .adapters import as_list, class_scores, overlay_scores, to_overlay
-from .distance import LevelDistance, peak_db
+from .distance import LevelDistance, peak_db, power_db
 from .gate import ClassGate, OnsetGate
 from .protocol import Event
 from .surround import layout_for, steer, surround_peaks
@@ -90,14 +90,13 @@ class Analyzer:
         window = np.asarray(window, dtype=np.float32)
         mode = "surround" if layout_for(window.shape[1]) else "stereo"
         onset = self.onset.update(window, sr)
-        if 10.0 * np.log10(np.mean(np.sum(window ** 2, axis=1)) + 1e-12) < self.config.silence_db:
+        if power_db(window) < self.config.silence_db:
             # Embeddings ignore level, so an inaudible reverb tail would still score like the sound itself.
             self.tracker.assign([])
             self.active = False
             return mode, []
-        if onset:
-            if t > self.new_until:  # a new sound; onsets inside an open grace (steps, bursts) do not push the decision back
-                self.new_from, self.onset_t = t + self.config.class_delay_s, t
+        if onset and t > self.new_until:  # a new sound; onsets inside an open grace must not extend it
+            self.new_from, self.onset_t = t + self.config.class_delay_s, t
             self.new_until = t + self.config.onset_grace_s
         # The onset hop holds only 0.1 s of the sound: its class is decided from class_delay_s until the grace ends.
         allow_new = self.new_from <= t <= self.new_until
@@ -119,14 +118,15 @@ class Analyzer:
         ids = self.tracker.assign([Detection(cls, az) for _, cls, az, _, _ in detections])
 
         hop = window[-int(round(0.1 * sr)):]
-        # Total power over channels: averaging would make a sound on one of eight speakers ~9 dB too quiet.
-        level = float(np.clip((10.0 * np.log10(np.mean(np.sum(hop ** 2, axis=1)) + 1e-12) + 60.0) / 60.0, 0.0, 1.0))
+        # Summed channel power, the same aggregation as peak_db: averaging would make one of eight speakers 9 dB quiet.
+        level = float(np.clip((power_db(hop) + 60.0) / 60.0, 0.0, 1.0))
         onset_level = peak_db(window[-int(round(0.2 * sr)):], sr)
         events = []
         for (score, cls, az, fb, dist_m), (track, new) in zip(detections, ids):
             if new and dist_m is None:
-                self.distance.observe(cls, onset_level, t)
+                # Estimate first, observe second: the current sample must not be part of its own reference.
                 self.bins[track] = self.distance.estimate(cls, onset_level, t)
+                self.distance.observe(cls, onset_level, t)
             dist_bin = None if dist_m is not None else self.bins.get(track)
             dist_src = "model" if dist_m is not None else ("level" if dist_bin else None)
             events.append(Event(track, cls, float(score), float(az), float(fb), level,

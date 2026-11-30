@@ -8,17 +8,6 @@ namespace halo
 {
 namespace
 {
-LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
-{
-    switch (message)
-    {
-    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
-    case WM_NCHITTEST: return HTTRANSPARENT;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
-    default: return DefWindowProcW(hwnd, message, wparam, lparam);
-    }
-}
-
 BOOL CALLBACK CollectMonitor(HMONITOR, HDC, LPRECT rect, LPARAM data)
 {
     reinterpret_cast<std::vector<RECT>*>(data)->push_back(*rect);
@@ -36,21 +25,77 @@ RECT MonitorRect(int index)
 }
 }
 
+LRESULT CALLBACK OverlayWindow::WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    auto* self = reinterpret_cast<OverlayWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    return self ? self->HandleMessage(hwnd, message, wparam, lparam) : DefWindowProcW(hwnd, message, wparam, lparam);
+}
+
+LRESULT OverlayWindow::HandleMessage(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    switch (message)
+    {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_NCHITTEST: return HTTRANSPARENT;
+    case WM_DPICHANGED:
+        // Windows supplies the new physical rect for the monitor's DPI; adopt it and rebuild the buffers.
+        if (const auto* suggested = reinterpret_cast<const RECT*>(lparam)) { FollowRecommendedRect(*suggested); }
+        return 0;
+    case WM_DISPLAYCHANGE:
+        // A monitor was added, removed or had its mode changed: snap back onto the configured monitor.
+        FollowRecommendedRect(MonitorRect(monitor_));
+        return 0;
+    case WM_DESTROY: PostQuitMessage(0); return 0;
+    default: return DefWindowProcW(hwnd, message, wparam, lparam);
+    }
+}
+
+bool OverlayWindow::FollowRecommendedRect(const RECT& rect)
+{
+    const UINT width = static_cast<UINT>(rect.right - rect.left);
+    const UINT height = static_cast<UINT>(rect.bottom - rect.top);
+    if (width == 0 || height == 0) { return false; }
+    SetWindowPos(hwnd_, nullptr, rect.left, rect.top, static_cast<int>(width), static_cast<int>(height),
+        SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    return Resize(width, height);
+}
+
+bool OverlayWindow::Resize(UINT width, UINT height)
+{
+    if (!swapChain_ || !dc_ || width == 0 || height == 0) { return false; }
+    if (width == width_ && height == height_) { return true; }
+    dc_->SetTarget(nullptr);
+    backBuffer_.Reset();
+    if (FAILED(swapChain_->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0))) { return false; }
+    ComPtr<IDXGISurface> surface;
+    const D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(swapChain_->GetBuffer(0, IID_PPV_ARGS(&surface))) ||
+        FAILED(dc_->CreateBitmapFromDxgiSurface(surface.Get(), &props, &backBuffer_))) { return false; }
+    dc_->SetTarget(backBuffer_.Get());
+    width_ = width;
+    height_ = height;
+    return true;
+}
+
 bool OverlayWindow::Create(int monitor)
 {
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc{sizeof(wc)};
-    wc.lpfnWndProc = WindowProc;
+    wc.lpfnWndProc = &OverlayWindow::WindowProc;
     wc.hInstance = instance;
     wc.lpszClassName = L"SoundCompassHaloOverlay";
     RegisterClassExW(&wc);
 
+    monitor_ = monitor;
     const RECT rect = MonitorRect(monitor);
     width_ = static_cast<UINT>(rect.right - rect.left);
     height_ = static_cast<UINT>(rect.bottom - rect.top);
     hwnd_ = CreateWindowExW(kExStyle, wc.lpszClassName, L"SoundCompass Halo", WS_POPUP, rect.left, rect.top,
         static_cast<int>(width_), static_cast<int>(height_), nullptr, nullptr, instance, nullptr);
     if (!hwnd_) { return false; }
+    SetWindowLongPtrW(hwnd_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA); // layered + transparent = mouse clicks pass through
 
     if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,

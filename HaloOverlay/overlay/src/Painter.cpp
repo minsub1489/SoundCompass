@@ -118,6 +118,11 @@ std::wstring DisplayName(const std::string& cls)
 D2D1_POINT_2F P(Vec2 v) { return D2D1::Point2F(static_cast<float>(v.x), static_cast<float>(v.y)); }
 }
 
+std::wstring RangeRingLabel(float meters, bool openEnded)
+{
+    return std::to_wstring(static_cast<int>(meters)) + (openEnded ? L"m+" : L"m");
+}
+
 Painter::Painter(ID2D1RenderTarget* target, IWICImagingFactory* wic, const std::filesystem::path& iconsDir) : rt_(target)
 {
     rt_->GetFactory(&factory_);
@@ -131,19 +136,23 @@ Painter::Painter(ID2D1RenderTarget* target, IWICImagingFactory* wic, const std::
     DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf()));
 
     // The team's icons, same names as IconFor in SoundHaloWidget.cpp; missing files fall back to the wave glyph.
-    for (const wchar_t* name : {L"Airplane", L"Bullet", L"Door", L"Footprint", L"GlassBreak", L"Grenade", L"Throw", L"Wheel"})
+    // A null factory means WIC failed to start: skip the bitmaps and keep the procedural glyphs.
+    if (wic)
     {
-        ComPtr<IWICBitmapDecoder> decoder;
-        ComPtr<IWICBitmapFrameDecode> frame;
-        ComPtr<IWICFormatConverter> converter;
-        ComPtr<ID2D1Bitmap> bitmap;
-        const std::wstring path = (iconsDir / (std::wstring(name) + L".png")).wstring();
-        if (FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, &decoder)) ||
-            FAILED(decoder->GetFrame(0, &frame)) || FAILED(wic->CreateFormatConverter(&converter)) ||
-            FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
-                WICBitmapPaletteTypeCustom)) ||
-            FAILED(rt_->CreateBitmapFromWicBitmap(converter.Get(), nullptr, &bitmap))) { continue; }
-        icons_[name] = bitmap;
+        for (const wchar_t* name : {L"Airplane", L"Bullet", L"Door", L"Footprint", L"GlassBreak", L"Grenade", L"Throw", L"Wheel"})
+        {
+            ComPtr<IWICBitmapDecoder> decoder;
+            ComPtr<IWICBitmapFrameDecode> frame;
+            ComPtr<IWICFormatConverter> converter;
+            ComPtr<ID2D1Bitmap> bitmap;
+            const std::wstring path = (iconsDir / (std::wstring(name) + L".png")).wstring();
+            if (FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, &decoder)) ||
+                FAILED(decoder->GetFrame(0, &frame)) || FAILED(wic->CreateFormatConverter(&converter)) ||
+                FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
+                    WICBitmapPaletteTypeCustom)) ||
+                FAILED(rt_->CreateBitmapFromWicBitmap(converter.Get(), nullptr, &bitmap))) { continue; }
+            icons_[name] = bitmap;
+        }
     }
 }
 
@@ -379,9 +388,10 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
     for (const float meters : {5.0f, 15.0f, 30.0f})
     {
         const float rangeRadius = DistanceToRadius(meters, kMaxRangeRadius);
-        if (rangeRadius < kMaxRangeRadius - 0.15f) { addRangeRing(rangeRadius, false, std::to_wstring(static_cast<int>(meters)) + L"m"); }
+        if (rangeRadius < kMaxRangeRadius - 0.15f) { addRangeRing(rangeRadius, false, RangeRingLabel(meters, false)); }
     }
-    addRangeRing(kMaxRangeRadius, true, std::to_wstring(static_cast<int>(RadiusToDistance(kMaxRangeRadius) / 5.0f) * 5) + L"m+");
+    // The dashed ring sits at the drawing limit but the spec labels it 40 m+, not the log inverse of that radius.
+    addRangeRing(kMaxRangeRadius, true, RangeRingLabel(kFarDistanceMeters, true));
 
     // The nearest sound lights the ring fully; sounds without a distance never count as nearest.
     int nearest = -1;
@@ -554,7 +564,7 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         Disc(pos, 0.68f * p, WithAlpha(Lerp(marker.color, Rgba{1, 1, 1, 1}, 0.25f), a));
 
         const Rgba glyph{0.05f, 0.06f, 0.09f, a};
-        const wchar_t* icon = StyleOf(mark.cls).icon;
+        const wchar_t* icon = IconFor(mark.cls, params.vehicleIcon);
         const auto bitmap = icon ? icons_.find(icon) : icons_.end();
         if (icon && std::wstring(icon) == L"!")
         {

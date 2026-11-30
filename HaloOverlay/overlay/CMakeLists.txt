@@ -27,6 +27,8 @@ add_custom_command(TARGET HaloOverlay POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/icons $<TARGET_FILE_DIR:HaloOverlay>/icons)
 
 enable_testing()
+add_test(NAME selftest_window COMMAND HaloOverlay --selftest-window)
+set_tests_properties(selftest_window PROPERTIES TIMEOUT 60)
 function(halo_test name)
     add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE halo_core ${ARGN})

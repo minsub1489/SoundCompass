@@ -1,5 +1,60 @@
 # 검증 기록
 
+## Halo 오버레이와 분석기 — 2026-11-30 (Asia/Seoul)
+
+- 기준 커밋은 `2ace843`입니다. 2026-11-30 병렬 구현 워커의 변경을 통합한 작업 트리에서 분석기·도구·C++ 테스트를 다시 실행했습니다.
+- 분석기: **78 passed, 1 skipped**. 건너뛴 테스트는 `test_builtin_models.py`의 내장 헤드/`Saved/ModelEval` 어댑터 비교 1개이며, 이 작업 트리에 `Saved/ModelEval`이 없어서 건너뜁니다.
+- 도구: **10 passed**. `record.py`, `replay.py`, `compare_streams.py`의 왕복·타이밍·짝짓기 검사입니다.
+- C++: **7/7 통과**. `selftest_window`, `test_protocol`, `test_geometry`, `test_scene`, `test_config`, `test_udp`, `test_painter`입니다. 통합 트리에서 새로 빌드한 Release 바이너리 기준입니다.
+- UE: Development 빌드 성공, `SoundCompass.Overlay.Sender`와 `SoundHalo.Geometry` 자동화 테스트 Success(`**** TEST COMPLETE. EXIT CODE: 0 ****`), Shipping 빌드도 성공했습니다. 런타임 송신은 **28.7 Hz**입니다.
+- 7.1 방위 평가: **`az_mae` 4.429°**. 설계 기준은 10° 이내입니다.
+- 루프백 종단 간 시험: **22초 동안 UDP 145개, 이벤트 103개**를 기록했습니다. 파이프라인이 끊기지 않고 흐르는지 본 시험이며 정확도 평가는 아닙니다.
+- 종단 측정(파일 입력, `2ace843` 기준): 600장면/904이벤트에서 재현율 **66.0%**, 매칭된 이벤트의 클래스 정확도 **37.2%**(전체 라벨 기준 24.6%), 방위 MAE **7.59°**, 검출 지연 중앙값 **278 ms**였습니다. 정상 상태 경로 지연은 **7.0 ms**(p90 14.1 ms)였고, 콜드 스타트 첫 추론은 **2.8초** 걸렸습니다. 자세한 방법과 한계는 [종단 측정 보고서](HALO_OVERLAY_E2E_KO.md)에 있습니다.
+- 지연: 파일 입력 검출 지연 중앙값은 278 ms, 이전 UE 세션 기준은 308~362 ms입니다. 200 ms 목표는 아직 넘습니다. 백로그가 쌓이면 오래된 창을 버리는 정책을 분석기에 넣었지만, 콜드 스타트 첫 추론 2.8초는 남아 있습니다.
+- 오버레이 그리기 CPU 시간: 기존 로그는 평균 1.2311 ms, 최대 4.4099 ms였고, 통합 빌드의 합성 벤치마크는 평균 1.290~1.318 ms, 최대 4.605~4.937 ms였습니다([PERF_KO.md](../HaloOverlay/overlay/PERF_KO.md)). 설계 목표는 GPU 그리기 1 ms 이하였고, 이 값은 `Painter::Paint`의 CPU 시간이라 같은 지표가 아닙니다.
+
+| 항목 | 결과 | 상태 |
+| --- | --- | --- |
+| 분석기 pytest | 78 passed, 1 skipped | 확인 (통합 트리에서 재실행) |
+| 도구 unittest | 10 passed | 확인 (통합 트리에서 재실행) |
+| C++ ctest | 7/7 | 확인 (통합 트리 새 빌드) |
+| UE Development/Shipping 빌드 | 성공 | 확인 (통합 트리와 같은 소스) |
+| UE 오버레이 자동화 테스트 | Success, exit 0 | 확인 |
+| 7.1 방위 `az_mae` | 4.429° | 확인 (감사 기록) |
+| 루프백 종단 간 | 22초, UDP 145개, 이벤트 103개 | 확인 (감사 기록) |
+| 파일 입력 재현율/클래스 정확도 | 66.0% / 37.2% (매칭 기준) | 확인 (`2ace843` 기준) |
+| 검출 지연 중앙값 | 278 ms | 목표(200 ms) 미달 |
+| 정상 상태 경로 지연 | 7.0 ms (p90 14.1 ms) | 확인 (`2ace843` 기준) |
+| 콜드 스타트 첫 추론 | 2.8초 | 미해결 |
+| 그리기 CPU 시간 | 1.29~1.32 ms 평균, 4.6~4.9 ms 최대 | 1 ms 목표 초과 (CPU 시간 기준) |
+| 화면 표시 육안 확인 | — | 미확인 |
+| 게임 FPS 하락 | — | 미확인 |
+
+```text
+> py -3.12 -m pytest HaloOverlay/analyzer -q -rs
+78 passed, 1 skipped in 6.86s
+SKIPPED [1] HaloOverlay\analyzer\tests\test_builtin_models.py:20: needs Saved/ModelEval
+
+> py -3.12 -m unittest discover -s HaloOverlay/tools -p "test_*.py" -v
+...
+Ran 10 tests in 1.250s
+OK
+```
+
+```text
+통합 트리 새 빌드
+ctest --test-dir HaloOverlay/overlay/build -C Release --output-on-failure
+7/7 tests passed: selftest_window, test_protocol, test_geometry, test_scene, test_config, test_udp, test_painter
+```
+
+### 확인하지 못한 항목
+
+- **화면 표시**: 클릭 통과, 포커스 유지, 중앙 비움, 앞뒤 미러, 라벨 전환을 사람이 화면에서 확인한 기록이 없습니다. `HaloOverlay.exe --selftest-window`는 창 확장 스타일·리사이즈·포그라운드 미점유만 검사하며 육안 확인을 대신하지 않습니다.
+- **게임 FPS 하락**: 게임을 테두리 없는 창 모드로 켜고 오버레이·분석기를 껐을 때와 켰을 때를 비교한 프레임·CPU·GPU 측정이 없습니다. "게임 평균 프레임 하락 5% 이하" 목표의 달성 여부는 알 수 없습니다.
+- **실시간 루프백·UE 왕복**: 파일 입력과 기록 세션은 측정했지만, 실제 WASAPI 루프백 → 분석기 → 오버레이, UE → 분석기 → 오버레이의 실시간 왕복은 측정하지 않았습니다.
+- **장시간 실행·GPU 경합**: 28.5초 실행만 했고, 게임과 CUDA 모델이 GPU를 공유할 때의 경합·발열·메모리 증가는 측정하지 않았습니다.
+- **5.1·Windows 10**: 실행 환경 검증은 7.1 경로만 다룹니다. 5.1 장치·파일과 Windows 10의 별도 확인 기록은 없습니다.
+
 ## 사운드 테스트 맵 비주얼 개선과 음원별 작동 영상 — 2026-11-04 (Asia/Seoul)
 
 - Unreal Engine 5.8.3 / Windows 에디터에서 `Lvl_ThirdPerson`을 수정했습니다. 맵 체크 결과는 오류 0회, 경고 0회입니다.

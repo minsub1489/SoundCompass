@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -9,6 +10,9 @@
 namespace halo
 {
 enum class DistBin { Near, Mid, Far };
+
+/** One datagram is capped so a broken sender cannot make the overlay track thousands of sounds. */
+constexpr std::size_t kMaxEvents = 64;
 
 struct Event
 {

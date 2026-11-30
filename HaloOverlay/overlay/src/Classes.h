@@ -42,4 +42,17 @@ inline const ClassStyle& StyleOf(std::string_view cls)
     }
     return other;
 }
+
+/** The Vehicle class has two icons in the team's set; the config picks one. */
+enum class VehicleIcon { Wheel, Airplane };
+
+inline const wchar_t* VehicleIconFile(VehicleIcon icon)
+{
+    return icon == VehicleIcon::Airplane ? L"Airplane" : L"Wheel";
+}
+
+inline const wchar_t* IconFor(std::string_view cls, VehicleIcon vehicle)
+{
+    return cls == "Vehicle" ? VehicleIconFile(vehicle) : StyleOf(cls).icon;
+}
 }

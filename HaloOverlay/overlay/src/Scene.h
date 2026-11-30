@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -45,8 +46,11 @@ class Scene
 public:
     explicit Scene(SceneConfig config = {});
     void Apply(const Message& message, double now);
+    /** Drops tracks whose hold and fade are over. Call once per redraw tick even when no message arrives. */
+    void Tick(double now);
     std::vector<Mark> Snapshot(double now) const;
     bool Idle(double now) const;
+    std::size_t TrackCount() const { return tracks_.size(); }
 
 private:
     struct Track

@@ -6,6 +6,8 @@
 
 #include <windows.h>
 
+#include "Classes.h"
+
 namespace halo
 {
 struct Config
@@ -16,10 +18,14 @@ struct Config
     std::string quitHotkey = "Ctrl+Alt+Q";
     float viewPitchDegrees = 30.0f;
     std::string src = "model";
+    VehicleIcon vehicleIcon = VehicleIcon::Wheel;
 };
 
-/** Defaults for a missing file; a broken file or a wrongly typed key also falls back (reported via OutputDebugString). */
-Config LoadConfig(const std::filesystem::path& path);
+/**
+ * Defaults for a missing file; a broken file, a wrongly typed key or an out-of-range value also falls
+ * back per key. Problems are reported via OutputDebugString and appended to `problems` when non-null.
+ */
+Config LoadConfig(const std::filesystem::path& path, std::string* problems = nullptr);
 
 /** "Ctrl+Alt+L" -> MOD_CONTROL | MOD_ALT, 'L'. Accepts Ctrl, Alt, Shift, Win, A-Z, 0-9, F1-F24. */
 bool ParseHotkey(std::string_view text, UINT& modifiers, UINT& vk);

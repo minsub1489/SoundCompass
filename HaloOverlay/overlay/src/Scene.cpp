@@ -27,15 +27,28 @@ float Scene::Alpha(const Track& track, double now) const
     return SoundCompassPresentation::Retention(now - track.lastSeen, config_.holdSeconds, config_.fadeSeconds);
 }
 
-void Scene::Apply(const Message& message, double now)
+void Scene::Tick(double now)
 {
     tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), [&](const Track& t) { return Alpha(t, now) <= 0.0f; }),
         tracks_.end());
+}
+
+void Scene::Apply(const Message& message, double now)
+{
+    Tick(now);
     if (message.src != config_.srcFilter) { return; }
 
     for (const Event& event : message.events)
     {
-        auto same = std::find_if(tracks_.begin(), tracks_.end(), [&](const Track& t) { return t.senderId == event.id; });
+        // Sender ids are unique per class only, and 0 means "no stable id": never use it as a shared key.
+        auto same = tracks_.end();
+        if (event.id != 0)
+        {
+            same = std::find_if(tracks_.begin(), tracks_.end(), [&](const Track& t)
+            {
+                return t.senderId == event.id && t.last.cls == event.cls;
+            });
+        }
         if (same == tracks_.end())
         {
             same = std::find_if(tracks_.begin(), tracks_.end(), [&](const Track& t)
@@ -51,7 +64,7 @@ void Scene::Apply(const Message& message, double now)
             tracks_.push_back(track);
             same = tracks_.end() - 1;
         }
-        same->senderId = event.id;
+        if (event.id != 0) { same->senderId = event.id; }
         same->last = event;
         same->lastSeen = now;
         same->trail.Observe(event.level, now, 0.0f, config_.holdSeconds, config_.fadeSeconds);

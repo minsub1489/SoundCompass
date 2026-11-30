@@ -1,5 +1,8 @@
 #include "SoundVisualization/SoundOverlaySender.h"
 
+// Development and comparison only (spec section 9), so shipping builds carry no socket or CVar code.
+#if !UE_BUILD_SHIPPING
+
 #include "SoundVisualization/SoundCategory.h"
 #include "HAL/IConsoleManager.h"
 #include "IPAddress.h"
@@ -85,17 +88,30 @@ FString BuildMessage(const TArray<FSoundCompassSourceFrame>& Frames, double Time
 
 bool IsEnabled() { return CVarExternalOverlay.GetValueOnGameThread() != 0; }
 
-TArray<int32> Ports()
+TArray<int32> ParsePorts(const FString& Text)
 {
     TArray<FString> Parts;
-    CVarExternalOverlayPorts.GetValueOnGameThread().ParseIntoArray(Parts, TEXT(","));
+    Text.ParseIntoArray(Parts, TEXT(","));
     TArray<int32> Out;
     for (const FString& Part : Parts)
     {
-        const int32 Port = FCString::Atoi(*Part.TrimStartAndEnd());
+        const FString Trimmed = Part.TrimStartAndEnd();
+        // Only plain decimal digits count, so "12abc", "-1" and "47.9" are dropped rather than coerced.
+        bool bDigits = !Trimmed.IsEmpty() && Trimmed.Len() <= 5;
+        for (const TCHAR Char : Trimmed)
+        {
+            if (Char < TEXT('0') || Char > TEXT('9')) { bDigits = false; break; }
+        }
+        if (!bDigits) { continue; }
+        const int32 Port = FCString::Atoi(*Trimmed);
         if (Port > 0 && Port < 65536) { Out.Add(Port); }
     }
     return Out;
+}
+
+TArray<int32> Ports()
+{
+    return ParsePorts(CVarExternalOverlayPorts.GetValueOnGameThread());
 }
 
 FSender::~FSender()
@@ -120,3 +136,5 @@ void FSender::Send(const FString& Json, const TArray<int32>& Ports)
     }
 }
 }
+
+#endif // !UE_BUILD_SHIPPING

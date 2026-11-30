@@ -30,7 +30,7 @@ struct Canvas
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &target);
     }
 
-    void Paint(const std::vector<Mark>& marks, bool labels)
+    void Paint(const std::vector<Mark>& marks, bool labels, VehicleIcon vehicle = VehicleIcon::Wheel)
     {
         Painter painter(target.Get(), wic.Get(), HALO_ICONS_DIR);
         target->BeginDraw();
@@ -38,6 +38,7 @@ struct Canvas
         PaintParams params;
         params.sizePixels = Vec2{kW, kH};
         params.labels = labels;
+        params.vehicleIcon = vehicle;
         painter.Paint(marks, params);
         CHECK(SUCCEEDED(target->EndDraw()));
     }
@@ -133,6 +134,39 @@ static void right_sound_draws_on_right()
     CHECK(!left);
 }
 
+static void vehicle_icon_is_configurable()
+{
+    const std::vector<Mark> marks = {MakeMark("Vehicle", 90, 10.0f)};
+    Canvas wheel, airplane;
+    wheel.Paint(marks, false, VehicleIcon::Wheel);
+    airplane.Paint(marks, false, VehicleIcon::Airplane);
+    CHECK(wheel.Pixels() != airplane.Pixels());
+    CHECK(std::wstring(IconFor("Vehicle", VehicleIcon::Wheel)) == L"Wheel");
+    CHECK(std::wstring(IconFor("Vehicle", VehicleIcon::Airplane)) == L"Airplane");
+    CHECK(std::wstring(IconFor("Door", VehicleIcon::Airplane)) == L"Door"); // other classes keep their icon
+}
+
+static void range_ring_labels_match_the_spec()
+{
+    CHECK(RangeRingLabel(5.0f, false) == L"5m");
+    CHECK(RangeRingLabel(30.0f, false) == L"30m");
+    CHECK(RangeRingLabel(40.0f, true) == L"40m+"); // design doc: 5/15/30 m rings plus a 40 m+ dashed ring
+}
+
+static void null_wic_falls_back_to_drawn_glyphs()
+{
+    // WIC can fail to create in restricted sessions; the painter must still work without bitmap icons.
+    Canvas canvas;
+    Painter painter(canvas.target.Get(), nullptr, HALO_ICONS_DIR);
+    canvas.target->BeginDraw();
+    canvas.target->Clear(D2D1::ColorF(0, 0, 0, 0));
+    PaintParams params;
+    params.sizePixels = Vec2{kW, kH};
+    painter.Paint({MakeMark("Door", 0, 8.0f)}, params);
+    CHECK(SUCCEEDED(canvas.target->EndDraw()));
+    CHECK(AnyAlpha(canvas.Pixels(), kCentre, 400));
+}
+
 static void no_text_by_default()
 {
     Canvas plain, labelled;
@@ -162,6 +196,9 @@ int main()
     RUN(empty_scene_is_transparent);
     RUN(centre_stays_clear);
     RUN(right_sound_draws_on_right);
+    RUN(vehicle_icon_is_configurable);
+    RUN(range_ring_labels_match_the_spec);
+    RUN(null_wic_falls_back_to_drawn_glyphs);
     RUN(no_text_by_default);
     if (g_failures == 0) { sample_image(); }
     return g_failures;

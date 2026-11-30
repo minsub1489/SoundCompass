@@ -15,6 +15,7 @@ def test_builtin_needs_no_modeleval(tmp_path):
     x[:, 1] = np.sin(np.arange(4800) / 7.0)  # right channel only
     result = load_adapter("gcc_phat", tmp_path / "missing", "cpu").predict(x, 48000)
     assert result["azimuth"] > 45
+    assert result["distance"] is None  # its fixed level fit is not a distance; level bins handle that
 
 
 @pytest.mark.skipif(not (MODELEVAL / "adapters" / "head_efficientat_mn10_game.py").exists(), reason="needs Saved/ModelEval")
