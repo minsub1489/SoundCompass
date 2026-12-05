@@ -1,5 +1,21 @@
 # 검증 기록
 
+## 외부 분석기 분류기 비교 — 2026-12-05 (Asia/Seoul)
+
+- 테스트 환경: `/Game/SoundTest/Lvl_HaloTest`(제자리에서 주변 소리를 확인하는 맵). 스테레오 출력, 48 kHz, 106초.
+- 같은 순간의 루프백 오디오를 EfficientAT mn10 게임 헤드와 CLAP larger_general 게임 헤드가 동시에 분석했습니다. UE 정답 스트림은 별도 포트로 기록한 뒤 각 모델 기록과 합쳐 비교했습니다.
+- 정답 소스 493개 중 41%가 발소리(Footstep 201)였고, 그다음이 Other 118, Throwable 46, Gunshot 34, Door 29, GlassBreak 27, Alarm 21, Explosion 16이었습니다.
+- 같은 정답과 같은 오디오로 비교한 결과입니다.
+
+| 모델 | recall | class_acc | 방위 MAE | 앞뒤 혼동률 | 지연 중앙 / p90 |
+| --- | --- | --- | --- | --- | --- |
+| EfficientAT mn10 + 게임 헤드 | 0.444 | 0.027 | 17.1° | 0.055 | 579 / 653 ms |
+| CLAP + 게임 헤드 | 0.345 | 0.035 | 22.7° | 0.088 | 650 / 995 ms |
+
+- 방위와 재현율은 EfficientAT가 앞섰습니다. 클래스 정확도는 둘 다 3% 수준이었습니다. 이 맵은 여러 소리가 겹쳐 울리고 정답 id가 소리마다 생기므로, 시간·방위만으로 짝을 짓는 비교 도구에서는 클래스 지표가 실제보다 낮게 나옵니다(추정). 그래도 발소리 201개 중 모델이 Footstep으로 맞힌 것은 두 모델 모두 3개뿐이었습니다.
+- 합성 장면 100개에서는 CLAP의 class_acc가 0.448로 EfficientAT(0.396)보다 높았습니다. 그러나 이 게임 맵에서는 재현율·방위·지연이 모두 나빠 기본 분류기로 채택하지 않았습니다. CLAP은 `--classifier head_clap_general_game` 옵션으로 남깁니다.
+- CLAP 백본(740MB, Apache-2.0)은 첫 실행 때 Hugging Face에서 받고, 헤드(0.5MB)는 저장소에 포함했습니다. EfficientAT 백본은 기존처럼 20MB를 받습니다.
+
 ## 사운드 테스트 맵 비주얼 개선과 음원별 작동 영상 — 2026-11-04 (Asia/Seoul)
 
 - Unreal Engine 5.8.3 / Windows 에디터에서 `Lvl_ThirdPerson`을 수정했습니다. 맵 체크 결과는 오류 0회, 경고 0회입니다.

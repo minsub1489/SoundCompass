@@ -1,7 +1,9 @@
-"""python -m halo_analyzer --input loopback|<wav> --classifier head_efficientat_mn10_game --spatial gcc_phat|none --ports 47800[,47801]
+"""python -m halo_analyzer --input loopback|<wav> --classifier auto --spatial gcc_phat|none --ports 47800[,47801]
 
 The default classifier is EfficientAT mn10 with a head trained on the public scenes plus sounds rendered by UE
-(Saved/ModelEval/diagnosis/train_game_head.py); about 17 ms a window on CUDA, 40 ms on CPU.
+(Saved/ModelEval/diagnosis/train_game_head.py); about 11 ms a window on CUDA, 36 ms on CPU. CLAP larger_general with the
+same kind of head is available with --classifier head_clap_general_game (42 ms on CUDA, 344 ms on CPU); it scored higher
+on the synthetic scenes but tracked the Lvl_HaloTest map worse, so it is not the default.
 """
 import argparse
 import json
@@ -26,10 +28,18 @@ def resolve_device(device: str) -> str:
         return "cpu"
 
 
+def resolve_classifier(requested: str, device: str) -> str:
+    """Explicit names pass through. 'auto' keeps EfficientAT: it matched the game's sound classes better than CLAP on
+    Lvl_HaloTest; pass head_clap_general_game to try CLAP where a GPU makes its 42 ms affordable."""
+    if requested != "auto":
+        return requested
+    return "head_efficientat_mn10_game"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input", default="loopback", help="loopback or a WAV file played in real time")
-    ap.add_argument("--classifier", default="head_efficientat_mn10_game")
+    ap.add_argument("--classifier", default="auto")
     ap.add_argument("--spatial", default="gcc_phat", help="spatial adapter name, or none")
     ap.add_argument("--modeleval", type=Path, default=HERE.parents[2] / "Saved" / "ModelEval")
     ap.add_argument("--device", default="auto")
@@ -39,10 +49,11 @@ def main(argv=None) -> int:
 
     config = AnalyzerConfig(**json.loads(args.config.read_text(encoding="utf-8"))) if args.config.exists() else AnalyzerConfig()
     device = resolve_device(args.device)
-    classifier = load_adapter(args.classifier, args.modeleval, device)
+    classifier_name = resolve_classifier(args.classifier, device)
+    classifier = load_adapter(classifier_name, args.modeleval, device)
     if args.spatial == "none":
         spatial = None
-    elif args.spatial == args.classifier:
+    elif args.spatial == classifier_name:
         spatial = classifier  # one model for class and direction, loaded once
     else:
         spatial = load_adapter(args.spatial, args.modeleval, device)
