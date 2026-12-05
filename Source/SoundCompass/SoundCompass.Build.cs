@@ -23,6 +23,13 @@ public class SoundCompass : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "AudioMixer" });
 
+		// The external overlay sender is development and comparison only (spec section 9):
+		// shipping builds carry no socket or JSON code, so they need no extra modules.
+		if (Target.Configuration != UnrealTargetConfiguration.Shipping)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking", "Json" });
+		}
+
 		PublicIncludePaths.AddRange(new string[] {
 			"SoundCompass",
 			"SoundCompass/Variant_Platforming",

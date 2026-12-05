@@ -1,0 +1,4 @@
+# Extra packages for the experiment adapters in Saved/ModelEval (trained heads import pandas; CLAP needs transformers).
+-r requirements.txt
+pandas==3.1.1
+transformers==5.24.1

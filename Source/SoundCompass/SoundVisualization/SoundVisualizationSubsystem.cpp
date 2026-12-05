@@ -2,6 +2,10 @@
 #include "SoundVisualization/SoundSignalAnalysis.h"
 #include "SoundVisualization/SoundImportancePolicy.h"
 #include "SoundVisualization/SoundCategory.h"
+// The external overlay sender is development and comparison only (spec section 9).
+#if !UE_BUILD_SHIPPING
+#include "SoundVisualization/SoundOverlaySender.h"
+#endif
 #include "SoundCompass.h"
 #include "AudioDevice.h"
 #include "ActiveSound.h"
@@ -360,6 +364,16 @@ void USoundVisualizationSubsystem::Tick(float DeltaTime)
     StartCapture();
     UpdateSignal(Elapsed);
     OnVisualizationUpdated.Broadcast();
+#if !UE_BUILD_SHIPPING
+    if (SoundOverlay::IsEnabled())
+    {
+        // Ground truth for the external overlay: every audible source, not only the important ones.
+        if (!OverlaySender) { OverlaySender = MakeShared<SoundOverlay::FSender>(); }
+        OverlaySender->Send(SoundOverlay::BuildMessage(GetSourceFrames(GetWorld()->GetFirstPlayerController()), Now),
+            SoundOverlay::Ports());
+    }
+    else { OverlaySender.Reset(); }
+#endif
 }
 
 void USoundVisualizationSubsystem::UpdateSignal(float DeltaTime)
@@ -511,6 +525,9 @@ void USoundVisualizationSubsystem::Deinitialize()
         CaptureDevice->UnregisterSubmixBufferListener(BufferListener.ToSharedRef(), *CaptureSubmix);
     }
     BufferListener.Reset();
+#if !UE_BUILD_SHIPPING
+    OverlaySender.Reset();
+#endif
     CaptureSubmix = nullptr;
     CaptureDevice.Reset();
     SignalFrame = FSoundCompassSignalFrame();
