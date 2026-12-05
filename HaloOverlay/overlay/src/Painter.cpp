@@ -63,10 +63,22 @@ Rgba Desaturate(const Rgba& c, float saturation, float value = 1.0f)
     return {r + m, g + m, b + m, c.a};
 }
 
-Rgba ColorOf(const std::string& cls)
+Rgba ColorOf(const std::string& cls, Palette palette = Palette::Default)
 {
-    const ClassStyle& style = StyleOf(cls);
+    const ClassStyle style = StyleOf(cls, palette);
     return {style.r, style.g, style.b, 1.0f};
+}
+
+Rgba StyledColorOf(const Mark& mark, Palette palette)
+{
+    Rgba base = ColorOf(mark.cls, palette);
+    if (mark.muffled > 0.35f)
+    {
+        // Match the in-game UE occlusion grey-out cue when high frequencies above 1.5 kHz are attenuated.
+        const float t = SmoothStep(0.35f, 0.85f, mark.muffled);
+        base = Desaturate(base, Lerp(1.0f, 0.28f, t), Lerp(1.0f, 0.80f, t));
+    }
+    return base;
 }
 
 float ThreatOf(const Mark& mark) { return std::clamp(StyleOf(mark.cls).baseImportance, 0.0f, 1.0f); }
@@ -139,7 +151,8 @@ Painter::Painter(ID2D1RenderTarget* target, IWICImagingFactory* wic, const std::
     // A null factory means WIC failed to start: skip the bitmaps and keep the procedural glyphs.
     if (wic)
     {
-        for (const wchar_t* name : {L"Airplane", L"Bullet", L"Door", L"Footprint", L"GlassBreak", L"Grenade", L"Throw", L"Wheel"})
+        for (const wchar_t* name : {L"Airplane", L"Bullet", L"Dog", L"Door", L"Fire", L"Footprint", L"GlassBreak",
+                                    L"Grenade", L"Impact", L"Item", L"Reload", L"Throw", L"Unknown", L"Voice", L"Wheel"})
         {
             ComPtr<IWICBitmapDecoder> decoder;
             ComPtr<IWICBitmapFrameDecode> frame;
@@ -206,28 +219,25 @@ void Painter::Polygon(const std::vector<Vec2>& points, const Rgba& color)
     rt_->FillGeometry(path.Get(), brush_.Get());
 }
 
-void Painter::LoopShape(const std::vector<Vec2>& outer, const std::vector<Vec2>& inner, const std::vector<float>& alpha,
-    bool filled, float alphaScale, float strokeWidth)
+ComPtr<ID2D1PathGeometry> Painter::BuildLoopGeometry(const std::vector<Vec2>& outer,
+    const std::vector<Vec2>& inner, const std::vector<float>& alpha, bool filled) const
 {
-    // Segment i joins point i and i+1; runs of visible segments (dashed rings have gaps) become figures.
     const size_t count = alpha.size();
-    float sum = 0.0f;
     size_t visible = 0;
-    size_t start = count; // a visible segment whose predecessor is hidden
+    size_t start = count;
     for (size_t i = 0; i < count; ++i)
     {
         if (alpha[i] <= 0.0f) { continue; }
-        sum += alpha[i];
         ++visible;
         if (start == count && alpha[(i + count - 1) % count] <= 0.0f) { start = i; }
     }
-    if (visible == 0) { return; }
+    if (visible == 0) { return {}; }
     const bool whole = visible == count;
     if (whole) { start = 0; }
 
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
-    if (FAILED(factory_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) { return; }
+    if (FAILED(factory_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) { return {}; }
     sink->SetFillMode(D2D1_FILL_MODE_ALTERNATE);
     const auto edge = [&](const std::vector<Vec2>& line, size_t from, size_t segmentsInRun, bool closed)
     {
@@ -261,6 +271,83 @@ void Painter::LoopShape(const std::vector<Vec2>& outer, const std::vector<Vec2>&
         done += run;
     }
     sink->Close();
+    return path;
+}
+
+void Painter::RebuildRangeRingCache(Vec2 sizePixels, float dpiScale, float pitchDegrees)
+{
+    using namespace geom;
+    cachedSize_ = sizePixels;
+    cachedDpi_ = dpiScale;
+    cachedPitch_ = pitchDegrees;
+    rangeRingCache_.clear();
+
+    const Vec2 centre = sizePixels * 0.5;
+    const float dpi = std::max(0.5f, dpiScale);
+    const float pixelScale = std::min(1.0f, static_cast<float>(sizePixels.y / dpi / 900.0)) * dpi;
+    const float radius = kRingRadius * pixelScale;
+    const View view{pitchDegrees, kCameraDistance};
+    const auto toScreen = [&](const Projected& p) { return centre + p.screen * radius; };
+
+    const auto buildRing = [&](float rangeRadius, bool dashed, const std::wstring& label)
+    {
+        constexpr int kSegments = 120;
+        std::vector<Vec2> points(kSegments), outer(kSegments), inner(kSegments), outerShadow(kSegments), innerShadow(kSegments);
+        std::vector<float> halves(kSegments), alpha(kSegments);
+        float alphaSum = 0.0f;
+        int alphaCount = 0;
+        for (int i = 0; i < kSegments; ++i)
+        {
+            const Projected p = Project(RingPoint(360.0f * i / kSegments) * rangeRadius, view);
+            const float farAmount = FarAmount(p.depth, view);
+            const float a = (dashed && (i / 2) % 2 == 1 ? 0.0f : 0.28f) * Lerp(1.0f, 0.5f, farAmount);
+            points[i] = toScreen(p);
+            halves[i] = 0.5f * 2.0f * std::min(p.scale, 1.5f) * pixelScale;
+            alpha[i] = a;
+            if (a > 0.0f) { alphaSum += a; ++alphaCount; }
+        }
+        for (int i = 0; i < kSegments; ++i)
+        {
+            const Vec2 tangent = points[(i + 1) % kSegments] - points[(i + kSegments - 1) % kSegments];
+            const Vec2 normal = SafeNormal(Vec2{-tangent.y, tangent.x});
+            outer[i] = points[i] + normal * halves[i];
+            inner[i] = points[i] - normal * halves[i];
+            outerShadow[i] = points[i] + normal * (halves[i] + 5.5);
+            innerShadow[i] = points[i] - normal * (halves[i] + 5.5);
+        }
+        const float meanAlpha = alphaCount > 0 ? alphaSum / alphaCount : 0.0f;
+        CachedRangeRing ring;
+        ring.shadowGeo = BuildLoopGeometry(outerShadow, innerShadow, alpha, true);
+        ring.fillGeo = BuildLoopGeometry(outer, inner, alpha, true);
+        ring.edgeGeo = BuildLoopGeometry(outer, inner, alpha, false);
+        ring.shadowAlpha = 0.22f * meanAlpha;
+        ring.fillAlpha = meanAlpha;
+        ring.edgeAlpha = 0.5f * meanAlpha;
+        ring.labelPos = toScreen(Project(RingPoint(145.0f) * rangeRadius, view));
+        ring.label = label;
+        rangeRingCache_.push_back(std::move(ring));
+    };
+
+    for (const float meters : {5.0f, 15.0f, 30.0f})
+    {
+        const float rangeRadius = DistanceToRadius(meters, kMaxRangeRadius);
+        if (rangeRadius < kMaxRangeRadius - 0.15f) { buildRing(rangeRadius, false, RangeRingLabel(meters, false)); }
+    }
+    buildRing(kMaxRangeRadius, true, RangeRingLabel(kFarDistanceMeters, true));
+}
+
+void Painter::LoopShape(const std::vector<Vec2>& outer, const std::vector<Vec2>& inner, const std::vector<float>& alpha,
+    bool filled, float alphaScale, float strokeWidth)
+{
+    float sum = 0.0f;
+    size_t visible = 0;
+    for (float a : alpha)
+    {
+        if (a > 0.0f) { sum += a; ++visible; }
+    }
+    if (visible == 0) { return; }
+    ComPtr<ID2D1PathGeometry> path = BuildLoopGeometry(outer, inner, alpha, filled);
+    if (!path) { return; }
     brush_->SetColor(D2D1::ColorF(0, 0, 0, alphaScale * sum / visible));
     if (filled) { rt_->FillGeometry(path.Get(), brush_.Get()); }
     else { rt_->DrawGeometry(path.Get(), brush_.Get(), strokeWidth, round_.Get()); }
@@ -376,22 +463,33 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         loops.push_back(std::move(loop));
     };
 
-    std::vector<std::pair<Vec2, std::wstring>> rangeLabels;
-    const auto addRangeRing = [&](float rangeRadius, bool dashed, const std::wstring& label)
+    // Static range rings are cached as reusable D2D path geometries and rebuilt only on resize/DPI/pitch changes.
+    if (rangeRingCache_.empty() || cachedSize_.x != size.x || cachedSize_.y != size.y ||
+        cachedDpi_ != dpi || cachedPitch_ != params.pitchDegrees)
     {
-        constexpr int kSegments = 120;
-        std::vector<Rgba> colors;
-        for (int i = 0; i < kSegments; ++i) { colors.push_back({0.85f, 0.95f, 1.0f, dashed && (i / 2) % 2 == 1 ? 0.0f : 0.28f}); }
-        addLoop(rangeRadius, colors, std::vector<float>(kSegments, 2.0f), 0.5f);
-        rangeLabels.push_back({toScreen(Project(RingPoint(145.0f) * rangeRadius, view)), label});
-    };
-    for (const float meters : {5.0f, 15.0f, 30.0f})
-    {
-        const float rangeRadius = DistanceToRadius(meters, kMaxRangeRadius);
-        if (rangeRadius < kMaxRangeRadius - 0.15f) { addRangeRing(rangeRadius, false, RangeRingLabel(meters, false)); }
+        RebuildRangeRingCache(size, dpi, params.pitchDegrees);
     }
-    // The dashed ring sits at the drawing limit but the spec labels it 40 m+, not the log inverse of that radius.
-    addRangeRing(kMaxRangeRadius, true, RangeRingLabel(kFarDistanceMeters, true));
+    for (const CachedRangeRing& ring : rangeRingCache_)
+    {
+        if (ring.shadowGeo)
+        {
+            brush_->SetColor(D2D1::ColorF(0.0f, 0.0f, 0.0f, ring.shadowAlpha));
+            rt_->FillGeometry(ring.shadowGeo.Get(), brush_.Get());
+        }
+        if (ring.fillGeo)
+        {
+            brush_->SetColor(D2D1::ColorF(0.85f, 0.95f, 1.0f, ring.fillAlpha));
+            rt_->FillGeometry(ring.fillGeo.Get(), brush_.Get());
+        }
+        if (ring.edgeGeo)
+        {
+            brush_->SetColor(D2D1::ColorF(0.0f, 0.0f, 0.0f, ring.edgeAlpha));
+            rt_->DrawGeometry(ring.edgeGeo.Get(), brush_.Get(), 1.5f, round_.Get());
+        }
+    }
+    std::vector<std::pair<Vec2, std::wstring>> rangeLabels;
+    rangeLabels.reserve(rangeRingCache_.size());
+    for (const CachedRangeRing& ring : rangeRingCache_) { rangeLabels.push_back({ring.labelPos, ring.label}); }
 
     // The nearest sound lights the ring fully; sounds without a distance never count as nearest.
     int nearest = -1;
@@ -415,7 +513,7 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
                 (static_cast<int>(s) == nearest ? 1.0f : 0.75f) * HorizontalShare(mark) * HorizontalShare(mark);
             if (weight <= 0.0f) { continue; }
             const float threat = ThreatOf(mark);
-            color = Lerp(color, ColorOf(mark.cls), std::min(1.0f, weight * Lerp(1.0f, 1.8f, threat)));
+            color = Lerp(color, StyledColorOf(mark, params.palette), std::min(1.0f, weight * Lerp(1.0f, 1.8f, threat)));
             bulge = std::max(bulge, weight * LevelOf(mark) * (0.4f + 0.6f * PulseOf(mark)) * Lerp(0.6f, 1.3f, threat));
         }
         ringColors.push_back(color);
@@ -443,7 +541,7 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
             base + (lift * -0.5 + side * 0.866) * width, base + (lift * -0.5 - side * 0.866) * width};
         const Vec3 centroid = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25;
         static constexpr int kFaces[4][3] = {{0, 1, 2}, {0, 2, 3}, {0, 3, 1}, {1, 3, 2}};
-        const Rgba color = ColorOf(mark.cls);
+        const Rgba color = StyledColorOf(mark, params.palette);
         for (const auto& f : kFaces)
         {
             const Vec3 a = corners[f[0]], b = corners[f[1]], c = corners[f[2]];
@@ -505,17 +603,22 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         const float pixels = kIconSize * pixelScale * Lerp(0.85f, 1.25f, threat) * Lerp(0.9f, 1.1f, closeness) * Lerp(0.75f, 1.0f, mark.alpha);
         // Opaque while new to catch the eye, then see-through so it never hides an opponent.
         const float settled = SmoothStep(kOnsetWaveSeconds, kOnsetWaveSeconds + 0.5f, mark.onsetAge);
-        const Rgba color = WithAlpha(ColorOf(mark.cls), mark.alpha * Lerp(1.0f, kIconOpacity, settled));
+        const Rgba color = WithAlpha(StyledColorOf(mark, params.palette), mark.alpha * Lerp(1.0f, kIconOpacity, settled));
         std::wstring distance = mark.distM ? std::to_wstring(static_cast<int>(std::lround(*mark.distM))) + L"m" : L"?m";
         if (mark.distM && mark.elevM && std::fabs(*mark.elevM) >= kVerticalThresholdMeters)
         {
             distance = std::to_wstring(static_cast<int>(std::lround(HorizontalMeters(mark)))) + L"m " +
                 (*mark.elevM > 0.0f ? L"↑" : L"↓") + std::to_wstring(static_cast<int>(std::lround(std::fabs(*mark.elevM)))) + L"m";
         }
+        else if (mark.muffled >= 0.5f)
+        {
+            distance += L" (Muffled)";
+        }
         MarkerLayout item;
         item.anchor = markerAnchor(mark.az, closeness);
         item.iconRadius = 0.84f * pixels;
-        Marker marker{&mark, pixels, color, closeness, DisplayName(mark.cls), distance};
+        const std::wstring name = mark.stage == EventStage::Direction || mark.cls == "Unknown" ? L"Sound" : DisplayName(mark.cls);
+        Marker marker{&mark, pixels, color, closeness, name, distance};
         if (params.labels && small_ && number_)
         {
             const Vec2 nameSize = MeasureText(marker.name, small_.Get());

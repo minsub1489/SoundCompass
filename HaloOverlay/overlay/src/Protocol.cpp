@@ -16,9 +16,9 @@ namespace
 {
 using nlohmann::json;
 
-constexpr std::array<std::string_view, 15> kClasses = {
+constexpr std::array<std::string_view, 16> kClasses = {
     "Alarm", "Dog", "Door", "Explosion", "Fire", "Footstep", "GlassBreak", "Gunshot",
-    "Impact", "Item", "Reload", "Throwable", "Vehicle", "Voice", "Other"};
+    "Impact", "Item", "Reload", "Throwable", "Vehicle", "Voice", "Other", "Unknown"};
 
 // Required number; false when missing or not a number.
 bool ReadNumber(const json& object, const char* key, float& out)
@@ -93,9 +93,26 @@ std::optional<Event> ReadEvent(const json& object)
         return std::nullopt;
     }
     if (!ReadOptional(object, "dist_m", event.distM) || !ReadOptional(object, "elev_m", event.elevM) ||
-        !ReadBin(object, event.distBin)) { return std::nullopt; }
+        !ReadBin(object, event.distBin) || !ReadOptional(object, "muffled", event.muffled)) { return std::nullopt; }
     if (event.distM && (!std::isfinite(*event.distM) || *event.distM < 0.0f)) { return std::nullopt; }
     if (event.elevM && !std::isfinite(*event.elevM)) { return std::nullopt; }
+    if (event.muffled)
+    {
+        if (!std::isfinite(*event.muffled)) { return std::nullopt; }
+        *event.muffled = std::clamp(*event.muffled, 0.0f, 1.0f);
+    }
+    if (const auto stage = object.find("stage"); stage != object.end() && !stage->is_null())
+    {
+        if (!stage->is_string()) { return std::nullopt; }
+        const std::string& text = stage->get_ref<const std::string&>();
+        if (text == "direction") { event.stage = EventStage::Direction; }
+        else if (text == "classified") { event.stage = EventStage::Classified; }
+        else { return std::nullopt; }
+    }
+    else if (event.cls == "Unknown")
+    {
+        event.stage = EventStage::Direction;
+    }
 
     // Wire values are normalized here so the rest of the overlay never has to defend against them.
     event.az = static_cast<float>(AngleDiff(event.az, 0.0));

@@ -41,19 +41,23 @@ void Scene::Apply(const Message& message, double now)
     for (const Event& event : message.events)
     {
         // Sender ids are unique per class only, and 0 means "no stable id": never use it as a shared key.
+        // Exception: a neutral "Unknown" direction-first track can be promoted in-place to a confirmed class.
         auto same = tracks_.end();
         if (event.id != 0)
         {
             same = std::find_if(tracks_.begin(), tracks_.end(), [&](const Track& t)
             {
-                return t.senderId == event.id && t.last.cls == event.cls;
+                return t.senderId == event.id &&
+                    (t.last.cls == event.cls || (t.last.cls == "Unknown" && event.cls != "Unknown"));
             });
         }
         if (same == tracks_.end())
         {
             same = std::find_if(tracks_.begin(), tracks_.end(), [&](const Track& t)
             {
-                return t.last.cls == event.cls && std::fabs(AngleDiff(t.last.az, event.az)) <= config_.mergeDegrees;
+                const bool sameOrPromoted =
+                    t.last.cls == event.cls || (t.last.cls == "Unknown" && event.cls != "Unknown");
+                return sameOrPromoted && std::fabs(AngleDiff(t.last.az, event.az)) <= config_.mergeDegrees;
             });
         }
         if (same == tracks_.end())
@@ -84,6 +88,7 @@ std::vector<Mark> Scene::Snapshot(double now) const
         const float db = track.last.level * 60.0f - 60.0f; // protocol: level = (dB + 60) / 60
         const float importance = SoundCompassImportance::Score(StyleOf(track.last.cls).baseImportance,
             distance ? *distance : std::numeric_limits<float>::quiet_NaN(), db);
+        if (config_.importantOnly && track.last.cls != "Unknown" && importance < config_.minImportance) { continue; }
         ranked.push_back({&track, alpha, importance});
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](const Ranked& a, const Ranked& b) { return a.importance > b.importance; });
@@ -103,7 +108,16 @@ std::vector<Mark> Scene::Snapshot(double now) const
         mark.alpha = ranked[index].alpha;
         mark.onsetAge = static_cast<float>(now - track.onset);
         mark.importance = ranked[index].importance;
-        const bool mirrored = track.last.fb < config_.mirrorBelowFb;
+        mark.stage = track.last.stage;
+        mark.muffled = track.last.muffled.value_or(0.0f);
+        const bool frontBackUnknown = track.last.fb < config_.mirrorBelowFb;
+        const bool mirrored = frontBackUnknown && config_.stereoMode == StereoMode::Mirror;
+        if (frontBackUnknown && config_.stereoMode == StereoMode::LeftRightOnly)
+        {
+            // Stereo-only mode: present an unambiguous lateral cue rather than duplicating front/back mirrors.
+            if (std::fabs(mark.az) > 15.0f) { mark.az = mark.az >= 0.0f ? 90.0f : -90.0f; }
+            else { mark.az = 0.0f; }
+        }
         mark.marker = iconSlots + (mirrored ? 2 : 1) <= config_.maxMarkers;
         if (mark.marker) { iconSlots += mirrored ? 2 : 1; }
         mark.trail = track.trail;

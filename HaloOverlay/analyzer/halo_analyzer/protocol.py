@@ -4,7 +4,9 @@ import socket
 from dataclasses import asdict, dataclass
 
 CLASSES = ("Alarm", "Dog", "Door", "Explosion", "Fire", "Footstep", "GlassBreak", "Gunshot", "Impact", "Item",
-           "Reload", "Throwable", "Vehicle", "Voice")
+           "Reload", "Throwable", "Vehicle", "Voice", "Unknown")
+
+STAGES = ("direction", "classified")
 
 
 @dataclass
@@ -19,6 +21,8 @@ class Event:
     dist_bin: str | None = None
     dist_src: str | None = None
     elev_m: float | None = None
+    stage: str | None = None
+    muffled: float | None = None
 
 
 def encode(events: list[Event], mode: str, t: float) -> bytes:
@@ -26,8 +30,15 @@ def encode(events: list[Event], mode: str, t: float) -> bytes:
     for event in events:
         if event.cls not in CLASSES:
             raise ValueError(f"unknown class {event.cls!r}")
+        if event.stage is not None and event.stage not in STAGES:
+            raise ValueError(f"unknown stage {event.stage!r}")
         row = asdict(event)
-        out.append({k: row[k] for k in ("id", "cls", "conf", "az", "fb", "dist_m", "dist_bin", "dist_src", "elev_m", "level")})
+        item = {k: row[k] for k in ("id", "cls", "conf", "az", "fb", "dist_m", "dist_bin", "dist_src", "elev_m", "level")}
+        if event.stage is not None:
+            item["stage"] = event.stage
+        if event.muffled is not None:
+            item["muffled"] = float(event.muffled)
+        out.append(item)
     return json.dumps({"v": 1, "src": "model", "mode": mode, "t": t, "events": out}).encode("utf-8")
 
 

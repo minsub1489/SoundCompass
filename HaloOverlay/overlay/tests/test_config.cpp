@@ -118,6 +118,28 @@ static void hotkey_registration_reports_conflicts()
     UnregisterHotKey(nullptr, 101);
 }
 
+static void new_options_parse_and_validate()
+{
+    std::string problems;
+    const Config c = LoadConfig(Temp("halo_new_opts.json",
+        R"({"toggle_hotkey":"Ctrl+Alt+V","mode_hotkey":"Ctrl+Alt+B","stereo_mode":"left_right","palette":"deuteranopia","important_only":true,"min_importance":0.6})"),
+        &problems);
+    CHECK(problems.empty());
+    CHECK(c.toggleHotkey == "Ctrl+Alt+V" && c.modeHotkey == "Ctrl+Alt+B");
+    CHECK(c.stereoMode == StereoMode::LeftRightOnly);
+    CHECK(c.palette == Palette::Deuteranopia);
+    CHECK(c.importantOnly && Near(c.minImportance, 0.6));
+
+    problems.clear();
+    const Config bad = LoadConfig(Temp("halo_new_opts_bad.json",
+        R"({"stereo_mode":"mono","palette":"neon","min_importance":2.5,"toggle_hotkey":"Nope"})"), &problems);
+    CHECK(bad.stereoMode == StereoMode::Mirror && bad.palette == Palette::Default);
+    CHECK(Near(bad.minImportance, 0.50) && bad.toggleHotkey == "Ctrl+Alt+V");
+    CHECK(problems.find("stereo_mode") != std::string::npos);
+    CHECK(problems.find("palette") != std::string::npos);
+    CHECK(problems.find("min_importance") != std::string::npos);
+}
+
 int main()
 {
     RUN(missing_file_defaults);
@@ -130,5 +152,6 @@ int main()
     RUN(invalid_hotkeys_fall_back);
     RUN(hotkey_parse);
     RUN(hotkey_registration_reports_conflicts);
+    RUN(new_options_parse_and_validate);
     return g_failures;
 }

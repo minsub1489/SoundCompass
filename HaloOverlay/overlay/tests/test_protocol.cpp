@@ -136,6 +136,18 @@ static void events_are_capped()
     CHECK(m && m->events.size() == kMaxEvents);
 }
 
+static void unknown_stage_and_muffled_parsed()
+{
+    const auto m = ParseMessage(R"({"v":1,"src":"model","mode":"surround","t":1.5,"events":[
+        {"id":9,"cls":"Unknown","conf":0.0,"az":-60,"fb":1.0,"level":0.6,"stage":"direction","muffled":1.5},
+        {"id":10,"cls":"Footstep","conf":0.8,"az":30,"fb":1.0,"level":0.5,"stage":"bogus"}]})");
+    CHECK(m && m->events.size() == 1);
+    if (!m || m->events.size() != 1) { return; }
+    CHECK(m->events[0].cls == "Unknown");
+    CHECK(m->events[0].stage == EventStage::Direction);
+    CHECK(m->events[0].muffled && Near(*m->events[0].muffled, 1.0));
+}
+
 int main()
 {
     RUN(parses_full_event);
@@ -149,5 +161,6 @@ int main()
     RUN(invalid_distances_dropped);
     RUN(out_of_range_id_dropped);
     RUN(events_are_capped);
+    RUN(unknown_stage_and_muffled_parsed);
     return g_failures;
 }

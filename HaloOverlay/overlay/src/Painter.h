@@ -26,6 +26,7 @@ struct PaintParams
     double now = 0.0;
     float dpiScale = 1.0f;  // monitor DPI / 96; sizes below are in 96-DPI units like the in-game Slate widget
     VehicleIcon vehicleIcon = VehicleIcon::Wheel;
+    Palette palette = Palette::Default;
 };
 
 /**
@@ -60,6 +61,23 @@ private:
     Vec2 MeasureText(const std::wstring& text, IDWriteTextFormat* format) const;
     void Text(Vec2 topLeft, const std::wstring& text, IDWriteTextFormat* format, float alpha);
 
+    /** Build a reusable D2D path geometry for a closed/dashed ground loop (shadow, fill, or edge outline). */
+    Microsoft::WRL::ComPtr<ID2D1PathGeometry> BuildLoopGeometry(const std::vector<Vec2>& outer,
+        const std::vector<Vec2>& inner, const std::vector<float>& alpha, bool filled) const;
+    void RebuildRangeRingCache(Vec2 sizePixels, float dpiScale, float pitchDegrees);
+
+    struct CachedRangeRing
+    {
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> shadowGeo;
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> fillGeo;
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> edgeGeo;
+        float shadowAlpha = 0.0f;
+        float fillAlpha = 0.0f;
+        float edgeAlpha = 0.0f;
+        Vec2 labelPos;
+        std::wstring label;
+    };
+
     ID2D1RenderTarget* rt_;
     Microsoft::WRL::ComPtr<ID2D1Factory> factory_;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;
@@ -67,6 +85,10 @@ private:
     Microsoft::WRL::ComPtr<IDWriteFactory> dwrite_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> small_, number_;
     float fontScale_ = 0.0f;
+    Vec2 cachedSize_{};
+    float cachedDpi_ = 0.0f;
+    float cachedPitch_ = 0.0f;
+    std::vector<CachedRangeRing> rangeRingCache_;
     std::map<std::wstring, Microsoft::WRL::ComPtr<ID2D1Bitmap>> icons_;
 };
 }

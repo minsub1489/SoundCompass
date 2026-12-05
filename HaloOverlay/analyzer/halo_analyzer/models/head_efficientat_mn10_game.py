@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import torchaudio.functional as AF
+import torchaudio.transforms as AT
 
 from .efficientat.model import get_model
 from .efficientat.preprocess import AugmentMelSTFT
@@ -32,12 +32,29 @@ class Adapter:
                                         torch.nn.GELU(), torch.nn.Dropout(0.2), torch.nn.Linear(256, len(self.classes)))
         self.head.load_state_dict(ck["state"])
         self.head.to(self.device).eval()
+        self._resamplers: dict[int, AT.Resample] = {}
+
+    def _resample(self, x: torch.Tensor, sr: int) -> torch.Tensor:
+        if sr == SR:
+            return x
+        resampler = self._resamplers.get(sr)
+        if resampler is None:
+            resampler = AT.Resample(sr, SR).to(self.device)
+            self._resamplers[sr] = resampler
+        return resampler(x)
+
+    def warmup(self, sr: int = 48000, runs: int = 2) -> None:
+        """Run dummy forward passes before live streaming to pay CUDA/JIT/resampler init up front."""
+        dummy = np.zeros((sr, 1), dtype=np.float32)
+        for _ in range(max(1, runs)):
+            self.predict(dummy, sr)
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
 
     @torch.no_grad()
     def predict(self, audio, sr):
         x = torch.from_numpy(np.ascontiguousarray(np.asarray(audio, np.float32).mean(axis=1)))[None].to(self.device)
-        if sr != SR:
-            x = AF.resample(x, sr, SR)
+        x = self._resample(x, sr)
         # zero-pad to 10 s like the AudioSet training clips; on 1 s inputs mn10 outputs ~1.0 for every label
         x = torch.nn.functional.pad(x, (0, max(0, 10 * SR - x.shape[-1])))
         # the authors trained in fp16 and recommend fp16 autocast on CUDA, fp32 on CPU

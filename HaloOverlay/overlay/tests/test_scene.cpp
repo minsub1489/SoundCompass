@@ -227,6 +227,73 @@ static void level_feeds_trail()
     CHECK(marks[0].trail.PeakEnvelope == 0.8f);
 }
 
+static void unknown_promotes_in_place()
+{
+    Scene scene;
+    Event dir = Ev(11, "Unknown", 45.0f, 1.0f, 0.5f);
+    dir.stage = EventStage::Direction;
+    scene.Apply(Msg({dir}), 0.0);
+    const auto first = scene.Snapshot(0.0);
+    CHECK(first.size() == 1 && first[0].cls == "Unknown" && first[0].stage == EventStage::Direction);
+
+    Event cls = Ev(11, "Footstep", 48.0f, 1.0f, 0.6f);
+    cls.stage = EventStage::Classified;
+    cls.muffled = 0.75f;
+    scene.Apply(Msg({cls}), 0.2);
+    const auto second = scene.Snapshot(0.2);
+    CHECK(second.size() == 1);
+    if (second.size() != 1) { return; }
+    CHECK(second[0].track == first[0].track);
+    CHECK(second[0].cls == "Footstep" && second[0].stage == EventStage::Classified);
+    CHECK(Near(second[0].onsetAge, 0.2, 1e-3));
+    CHECK(Near(second[0].muffled, 0.75, 1e-3));
+}
+
+static void stereo_left_right_only_avoids_mirror()
+{
+    SceneConfig cfg;
+    cfg.stereoMode = StereoMode::LeftRightOnly;
+    Scene scene(cfg);
+    scene.Apply(Msg({Ev(1, "Footstep", -35.0f, 0.0f, 0.6f), Ev(2, "Gunshot", 40.0f, 0.0f, 0.7f)}), 0.0);
+    const auto marks = scene.Snapshot(0.0);
+    CHECK(marks.size() == 2);
+    if (marks.size() != 2) { return; }
+    CHECK(!marks[0].mirrored && !marks[1].mirrored);
+    bool hasLeft = false, hasRight = false;
+    for (const Mark& m : marks)
+    {
+        if (Near(m.az, -90.0)) { hasLeft = true; }
+        if (Near(m.az, 90.0)) { hasRight = true; }
+    }
+    CHECK(hasLeft && hasRight);
+}
+
+static void important_only_filters_low_priority()
+{
+    SceneConfig cfg;
+    cfg.importantOnly = true;
+    cfg.minImportance = 0.55f;
+    Scene scene(cfg);
+    scene.Apply(Msg({Ev(1, "Gunshot", 20.0f, 1.0f, 0.8f), Ev(2, "Item", -40.0f, 1.0f, 0.2f), Ev(3, "Unknown", 90.0f, 1.0f, 0.4f)}), 0.0);
+    const auto marks = scene.Snapshot(0.0);
+    CHECK(marks.size() == 2);
+    for (const Mark& m : marks) { CHECK(m.cls != "Item"); }
+    scene.SetImportantOnly(false);
+    CHECK(scene.Snapshot(0.0).size() == 3);
+}
+
+static void palette_and_icons_complete()
+{
+    for (const char* name : {"Gunshot", "Explosion", "Footstep", "Door", "Voice", "Alarm", "GlassBreak",
+                             "Throwable", "Reload", "Vehicle", "Dog", "Fire", "Impact", "Item", "Unknown"})
+    {
+        CHECK(StyleOf(name).icon != nullptr);
+    }
+    const ClassStyle defGun = StyleOf("Gunshot", Palette::Default);
+    const ClassStyle deutGun = StyleOf("Gunshot", Palette::Deuteranopia);
+    CHECK(std::fabs(defGun.r - deutGun.r) > 0.05f || std::fabs(defGun.g - deutGun.g) > 0.05f);
+}
+
 int main()
 {
     RUN(event_appears_then_settles);
@@ -245,5 +312,9 @@ int main()
     RUN(level_is_db_mapped);
     RUN(src_filter);
     RUN(level_feeds_trail);
+    RUN(unknown_promotes_in_place);
+    RUN(stereo_left_right_only_avoids_mirror);
+    RUN(important_only_filters_low_priority);
+    RUN(palette_and_icons_complete);
     return g_failures;
 }

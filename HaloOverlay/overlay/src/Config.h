@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include "Classes.h"
+#include "Scene.h"
 
 namespace halo
 {
@@ -16,9 +17,15 @@ struct Config
     int monitor = 0;
     std::string labelsHotkey = "Ctrl+Alt+L";
     std::string quitHotkey = "Ctrl+Alt+Q";
+    std::string toggleHotkey = "Ctrl+Alt+V";
+    std::string modeHotkey = "Ctrl+Alt+B";
     float viewPitchDegrees = 30.0f;
     std::string src = "model";
     VehicleIcon vehicleIcon = VehicleIcon::Wheel;
+    StereoMode stereoMode = StereoMode::Mirror;
+    Palette palette = Palette::Default;
+    bool importantOnly = false;
+    float minImportance = 0.50f;
 };
 
 /**

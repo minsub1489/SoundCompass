@@ -14,6 +14,8 @@ namespace halo
 /** Where a pointer stands for a distance bin: the middle of near (<5 m), mid (5-15 m), far (15 m+). */
 float BinCentreMeters(DistBin bin);
 
+enum class StereoMode { Mirror, LeftRightOnly };
+
 struct SceneConfig
 {
     std::string srcFilter = "model";
@@ -22,9 +24,12 @@ struct SceneConfig
     int maxMarkers = 4;
     float mergeDegrees = 20.0f;
     float mirrorBelowFb = 0.5f;
+    StereoMode stereoMode = StereoMode::Mirror;
+    bool importantOnly = false;
+    float minImportance = 0.50f;
 };
 
-/** One thing to draw. A track whose front/back is unknown becomes two mirrored Marks. */
+/** One thing to draw. A track whose front/back is unknown becomes two mirrored Marks in Mirror mode. */
 struct Mark
 {
     int track = 0;
@@ -37,6 +42,8 @@ struct Mark
     float importance = 0.0f;
     bool mirrored = false;
     bool marker = false;     // gets an edge icon (the most important tracks only)
+    EventStage stage = EventStage::Classified;
+    float muffled = 0.0f;
     SoundCompassPresentation::EnvelopeTrail trail;
 };
 
@@ -51,6 +58,8 @@ public:
     std::vector<Mark> Snapshot(double now) const;
     bool Idle(double now) const;
     std::size_t TrackCount() const { return tracks_.size(); }
+    void SetImportantOnly(bool importantOnly) { config_.importantOnly = importantOnly; }
+    bool ImportantOnly() const { return config_.importantOnly; }
 
 private:
     struct Track

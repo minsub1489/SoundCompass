@@ -49,8 +49,12 @@ Config LoadConfig(const std::filesystem::path& path, std::string* problems)
     Read(root, "monitor", config.monitor, problems);
     Read(root, "labels_hotkey", config.labelsHotkey, problems);
     Read(root, "quit_hotkey", config.quitHotkey, problems);
+    Read(root, "toggle_hotkey", config.toggleHotkey, problems);
+    Read(root, "mode_hotkey", config.modeHotkey, problems);
     Read(root, "view_pitch_degrees", config.viewPitchDegrees, problems);
     Read(root, "src", config.src, problems);
+    Read(root, "important_only", config.importantOnly, problems);
+    Read(root, "min_importance", config.minImportance, problems);
     std::string vehicleIcon = "wheel";
     Read(root, "vehicle_icon", vehicleIcon, problems);
     if (vehicleIcon == "airplane") { config.vehicleIcon = VehicleIcon::Airplane; }
@@ -59,6 +63,35 @@ Config LoadConfig(const std::filesystem::path& path, std::string* problems)
     {
         Report("vehicle_icon \"" + vehicleIcon + "\" is not wheel or airplane, using wheel", problems);
         config.vehicleIcon = VehicleIcon::Wheel;
+    }
+
+    std::string stereoMode = "mirror";
+    Read(root, "stereo_mode", stereoMode, problems);
+    if (stereoMode == "left_right") { config.stereoMode = StereoMode::LeftRightOnly; }
+    else if (stereoMode == "mirror") { config.stereoMode = StereoMode::Mirror; }
+    else
+    {
+        Report("stereo_mode \"" + stereoMode + "\" is not mirror or left_right, using mirror", problems);
+        config.stereoMode = StereoMode::Mirror;
+    }
+
+    std::string palette = "default";
+    Read(root, "palette", palette, problems);
+    if (palette == "default") { config.palette = Palette::Default; }
+    else if (palette == "deuteranopia") { config.palette = Palette::Deuteranopia; }
+    else if (palette == "protanopia") { config.palette = Palette::Protanopia; }
+    else if (palette == "tritanopia") { config.palette = Palette::Tritanopia; }
+    else if (palette == "high_contrast") { config.palette = Palette::HighContrast; }
+    else
+    {
+        Report("palette \"" + palette + "\" is unknown, using default", problems);
+        config.palette = Palette::Default;
+    }
+
+    if (!std::isfinite(config.minImportance) || config.minImportance < 0.0f || config.minImportance > 1.0f)
+    {
+        Report("min_importance is outside 0..1, using 0.50", problems);
+        config.minImportance = 0.50f;
     }
 
     if (config.port < kMinPort || config.port > kMaxPort)
@@ -89,6 +122,16 @@ Config LoadConfig(const std::filesystem::path& path, std::string* problems)
     {
         Report("quit_hotkey \"" + config.quitHotkey + "\" is invalid, using Ctrl+Alt+Q", problems);
         config.quitHotkey = "Ctrl+Alt+Q";
+    }
+    if (!ParseHotkey(config.toggleHotkey, modifiers, vk))
+    {
+        Report("toggle_hotkey \"" + config.toggleHotkey + "\" is invalid, using Ctrl+Alt+V", problems);
+        config.toggleHotkey = "Ctrl+Alt+V";
+    }
+    if (!ParseHotkey(config.modeHotkey, modifiers, vk))
+    {
+        Report("mode_hotkey \"" + config.modeHotkey + "\" is invalid, using Ctrl+Alt+B", problems);
+        config.modeHotkey = "Ctrl+Alt+B";
     }
     return config;
 }

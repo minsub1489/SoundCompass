@@ -9,12 +9,30 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 from .adapters import load_adapter
 from .audio import FileSource, LoopbackSource, RealtimeWindows, Windower
 from .pipeline import Analyzer, AnalyzerConfig
 from .protocol import Sender, encode
 
 HERE = Path(__file__).resolve().parent
+
+
+def warmup_models(classifier, spatial=None, sr: int = 48000, runs: int = 2) -> None:
+    """Pay CUDA/torch/resampler cold-start cost before audio streaming starts so the first sound does not stall."""
+    if hasattr(classifier, "warmup"):
+        classifier.warmup(sr=sr, runs=runs)
+    else:
+        dummy_mono = np.zeros((sr, 1), dtype=np.float32)
+        for _ in range(max(1, runs)):
+            classifier.predict(dummy_mono, sr)
+    if spatial is not None and spatial is not classifier:
+        if hasattr(spatial, "warmup"):
+            spatial.warmup(sr=sr, runs=runs)
+        else:
+            dummy_stereo = np.zeros((sr, 2), dtype=np.float32)
+            spatial.predict(dummy_stereo, sr)
 
 
 def resolve_device(device: str) -> str:
@@ -46,13 +64,15 @@ def input_error(path: Path) -> str | None:
     return None
 
 
-def process_stream(source, windower, analyzer, sender, policy=None, clock=time.perf_counter, rewind_s=0.1):
+def process_stream(source, windower, analyzer, sender, policy=None, clock=time.perf_counter, rewind_s=None):
     """Analyse the newest window and skip stale buffered audio when the analyzer falls behind real time.
 
     The source is read without analysis until the audio clock reaches wall time (minus one hop), so a slow hop
     drops stale windows instead of queueing them. RealtimeWindows still guards a push that returns several.
     """
     policy = policy if policy is not None else RealtimeWindows()
+    if rewind_s is None:
+        rewind_s = getattr(windower, "hop_s", 0.1)
     start = clock()
     blocks, audio_t, finished = iter(source), 0.0, False
     while not finished:
@@ -84,6 +104,9 @@ def main(argv=None) -> int:
     ap.add_argument("--device", default="auto")
     ap.add_argument("--ports", default="47800")
     ap.add_argument("--config", type=Path, default=HERE.parent / "analyzer.json")
+    ap.add_argument("--hop", type=float, default=None, help="override analysis hop in seconds (e.g. 0.05)")
+    ap.add_argument("--direction-first", action="store_true", help="emit neutral direction marker before class confirmation")
+    ap.add_argument("--no-warmup", action="store_true", help="skip dummy startup inference warmup")
     args = ap.parse_args(argv)
 
     if args.input != "loopback":
@@ -92,6 +115,10 @@ def main(argv=None) -> int:
             print(f"halo_analyzer: {problem}", file=sys.stderr)
             return 2
     config = load_config(args.config)
+    if args.hop is not None:
+        config.hop_s = max(0.02, float(args.hop))
+    if args.direction_first:
+        config.direction_first = True
     device = resolve_device(args.device)
     classifier = load_adapter(args.classifier, args.modeleval, device)
     if args.spatial == "none":
@@ -100,11 +127,13 @@ def main(argv=None) -> int:
         spatial = classifier  # one model for class and direction, loaded once
     else:
         spatial = load_adapter(args.spatial, args.modeleval, device)
+    if not args.no_warmup:
+        warmup_models(classifier, spatial)
     analyzer = Analyzer(classifier, spatial, None if spatial is None else args.spatial, config)
     source = LoopbackSource() if args.input == "loopback" else FileSource(Path(args.input))
     sender = Sender([int(p) for p in args.ports.split(",")])
     try:
-        process_stream(source, Windower(), analyzer, sender)
+        process_stream(source, Windower(hop_s=config.hop_s), analyzer, sender)
     except KeyboardInterrupt:
         pass
     return 0

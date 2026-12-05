@@ -14,7 +14,7 @@
 
 namespace
 {
-enum HotkeyId { kLabels = 1, kQuit = 2 };
+enum HotkeyId { kLabels = 1, kQuit = 2, kToggle = 3, kMode = 4 };
 
 double Now()
 {
@@ -182,6 +182,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     {
         OutputDebugStringA(("HaloOverlay: labels hotkey " + config.labelsHotkey + " unavailable, continuing without it\n").c_str());
     }
+    if (!halo::RegisterHotkeyText(window.Hwnd(), kToggle, config.toggleHotkey))
+    {
+        OutputDebugStringA(("HaloOverlay: toggle hotkey " + config.toggleHotkey + " unavailable, continuing without it\n").c_str());
+    }
+    if (!halo::RegisterHotkeyText(window.Hwnd(), kMode, config.modeHotkey))
+    {
+        OutputDebugStringA(("HaloOverlay: mode hotkey " + config.modeHotkey + " unavailable, continuing without it\n").c_str());
+    }
     Stats stats;
     stats.on = statsOn;
 
@@ -206,12 +214,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     params.sizePixels = window.SizePixels();
     params.pitchDegrees = config.viewPitchDegrees;
     params.vehicleIcon = config.vehicleIcon;
+    params.palette = config.palette;
     params.dpiScale = static_cast<float>(GetDpiForWindow(window.Hwnd())) / 96.0f;
 
     halo::SceneConfig sceneConfig;
     sceneConfig.srcFilter = config.src;
+    sceneConfig.stereoMode = config.stereoMode;
+    sceneConfig.importantOnly = config.importantOnly;
+    sceneConfig.minImportance = config.minImportance;
     halo::Scene scene(sceneConfig);
     bool labels = false;
+    bool visible = true;
     bool drawnIdle = false;
     constexpr double kFramePeriod = 1.0 / 60.0;
     double lastFrame = -1.0;
@@ -228,6 +241,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
             }
             if (msg.message == WM_HOTKEY && msg.wParam == kQuit) { DestroyWindow(window.Hwnd()); }
             if (msg.message == WM_HOTKEY && msg.wParam == kLabels) { labels = !labels; drawnIdle = false; }
+            if (msg.message == WM_HOTKEY && msg.wParam == kToggle) { visible = !visible; drawnIdle = false; }
+            if (msg.message == WM_HOTKEY && msg.wParam == kMode) { scene.SetImportantOnly(!scene.ImportantOnly()); drawnIdle = false; }
             DispatchMessageW(&msg);
         }
         const double now = Now();
@@ -238,7 +253,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
         // Drop tracks whose fade ended even when the sender has gone quiet.
         scene.Tick(now);
 
-        const bool idle = scene.Idle(now);
+        const bool idle = !visible || scene.Idle(now);
         // DPI changes and monitor resizes arrive asynchronously: re-read both every frame.
         params.sizePixels = window.SizePixels();
         params.dpiScale = static_cast<float>(GetDpiForWindow(window.Hwnd())) / 96.0f;
@@ -258,7 +273,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
             params.now = now;
             window.Begin();
             const double paintStart = Now();
-            painter.Paint(scene.Snapshot(now), params);
+            if (visible) { painter.Paint(scene.Snapshot(now), params); }
             const double paintSeconds = Now() - paintStart;
             window.End(); // blocks until vsync while sounds are visible
             stats.Frame(now, paintSeconds);

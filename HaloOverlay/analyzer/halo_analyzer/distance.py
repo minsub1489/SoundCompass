@@ -25,6 +25,23 @@ def peak_db(window: np.ndarray, sr: int, frame_s: float = 0.05) -> float:
     return float(max(-120.0, 10.0 * np.log10(ms.max() + 1e-12)))
 
 
+def muffled_score(window: np.ndarray, sr: int, cutoff_hz: float = 1500.0) -> float:
+    """Estimate high-frequency attenuation (0 clear .. 1 muffled) around UE/WebTestbed's 1,500 Hz occlusion LPF."""
+    mono = window.mean(axis=1) if window.ndim == 2 else np.asarray(window, dtype=np.float32)
+    if len(mono) == 0:
+        return 0.0
+    spec = np.abs(np.fft.rfft(mono.astype(np.float64))) ** 2
+    f = np.fft.rfftfreq(len(mono), 1.0 / sr)
+    low = float(spec[(f >= 150.0) & (f < cutoff_hz)].sum())
+    high = float(spec[(f >= cutoff_hz * 1.33) & (f <= min(8000.0, 0.45 * sr))].sum())
+    if low + high <= 1e-12:
+        return 0.0
+    # Unoccluded broadband/pink SFX sit above -4 dB (2-8 kHz vs 150-1.5 kHz);
+    # 1.5 kHz LPF occlusion drops that ratio to -12..-22 dB.
+    ratio_db = 10.0 * np.log10((high + 1e-15) / (low + 1e-15))
+    return float(np.clip((-4.0 - ratio_db) / 12.0, 0.0, 1.0))
+
+
 class LevelDistance:
     """Bins relative to the session's own prior observations; estimate before observe so the current sample is out."""
 
