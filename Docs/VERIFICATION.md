@@ -1,5 +1,14 @@
 # 검증 기록
 
+## 발소리 개선 후속 실험 — 2026-12-05 (Asia/Seoul)
+
+- 발소리 재학습에 이어 세 가지를 더 시도했습니다.
+- HaloTest의 겹친 발소리 클립 269개를 학습에 추가: held-out mixed 발소리 3/68로 변화가 없었습니다(이전과 동일).
+- 스펙트럼·엔벨로프 특징 + RandomForest 검출기: HaloTest의 다른 클래스 119개를 전부 발소리로 오탐해(맵 negative 오탐률 99%) 사용할 수 없었습니다.
+- EfficientAT 백본 마지막 두 블록과 16클래스 분류기를 미세조정: val top-1 0.156, 합성 100장면 0.22, held-out mixed 68/68은 전부 Footstep으로 찍는 붕괴였습니다. HaloTest의 다른 클래스 119/119도 Footstep으로 오탐했습니다.
+- 세 방법 모두 목표 맵의 발소리 문제를 해결하지 못했습니다. 기본 헤드는 이전 것으로 유지합니다. 실험 가중치는 `Saved/ModelEval/weights/heads/`, 수집·학습 스크립트는 `Saved/ModelEval/diagnosis/`에 남겼습니다.
+- 원인은 소리가 겹치는 맵의 도메인과 발소리·다른 클래스 특징의 중첩으로 보입니다. 다음은 균형 잡힌 hard-negative 데이터로 이진 검출기를 만드는 쪽이 맞습니다.
+
 ## 발소리 재학습 실험 — 2026-12-05 (Asia/Seoul)
 
 - HaloTest에서 발소리 정답 163개 중 모델이 Footstep으로 맞힌 것은 2개였습니다. 발소리 데이터를 늘리면 나아지는지 확인하기 위해 발소리 전용 맵(`/Game/Scratch/Lvl_FootstepTest`, Concrete/Gravel/Heels)을 만들어 5분 동안 루프백 오디오와 UE 정답을 기록했습니다.
