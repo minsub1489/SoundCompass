@@ -1,5 +1,14 @@
 # 검증 기록
 
+## 발소리 재학습 실험 — 2026-12-05 (Asia/Seoul)
+
+- HaloTest에서 발소리 정답 163개 중 모델이 Footstep으로 맞힌 것은 2개였습니다. 발소리 데이터를 늘리면 나아지는지 확인하기 위해 발소리 전용 맵(`/Game/Scratch/Lvl_FootstepTest`, Concrete/Gravel/Heels)을 만들어 5분 동안 루프백 오디오와 UE 정답을 기록했습니다.
+- clean45 발소리 100개를 잘라 `collect_train`에 80개를 추가하고 EfficientAT mn10 게임 헤드를 다시 학습했습니다. 나머지 20개는 held-out 검증에 썼습니다.
+- 합성 100장면: class_acc 0.396 → 0.422, macro F1 0.364 → 0.407, game test top-1 0.628 → 0.634, Wood 발소리 3/7 → 6/7. held-out 발소리는 8/20으로 같았습니다.
+- 같은 HaloTest 오디오를 두 헤드가 동시에 분석한 A/B: 이전 헤드 recall 0.474, 지연 중앙 421 ms, 발소리 2/163; 재학습 헤드 recall 0.372, 지연 658 ms, 발소리 0/163.
+- 깨끗한 발소리 데이터는 소리가 겹치는 HaloTest 믹스로 전이되지 않았습니다. 재학습 헤드는 채택하지 않았고 기본 헤드를 유지합니다. 재학습 가중치는 `Saved/ModelEval/weights/heads/efficientat_mn10_game_footstep.pt`에 실험용으로 남겼습니다.
+- 다음 후보: HaloTest의 겹친 클립 자체로 미세조정, 클래스 prior·임계값 보정, 발소리 전용 검출기.
+
 ## 외부 분석기 분류기 비교 — 2026-12-05 (Asia/Seoul)
 
 - 테스트 환경: `/Game/SoundTest/Lvl_HaloTest`(제자리에서 주변 소리를 확인하는 맵). 스테레오 출력, 48 kHz, 106초.
