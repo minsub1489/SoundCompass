@@ -57,3 +57,18 @@ def test_lfe_ignored():
 def test_layout_for():
     assert layout_for(8) is LAYOUT_71 and layout_for(6) is LAYOUT_51
     assert layout_for(2) is None
+
+
+def test_surround_peaks_angular_nms_deduplicates_plateau():
+    rng = np.random.default_rng(0)
+    win8 = np.zeros((48000, 8), np.float32)
+    for ch, band in ((6, (200, 800)), (2, (1500, 3000)), (5, (4000, 9000))):
+        sig = rng.standard_normal(48000).astype(np.float32)
+        sp = np.fft.rfft(sig)
+        f = np.fft.rfftfreq(48000, 1 / 48000)
+        sp[(f < band[0]) | (f > band[1])] = 0
+        win8[-9600:, ch] = np.fft.irfft(sp, 48000)[-9600:] * 0.4
+    peaks = surround_peaks(win8[-9600:], 48000)
+    for i, (az_a, _) in enumerate(peaks):
+        for az_b, _ in peaks[i + 1:]:
+            assert abs((az_a - az_b + 180.0) % 360.0 - 180.0) >= 15.0

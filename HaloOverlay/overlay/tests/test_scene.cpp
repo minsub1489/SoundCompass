@@ -189,6 +189,105 @@ static void level_feeds_trail()
     CHECK(marks[0].trail.PeakEnvelope == 0.8f);
 }
 
+static void sender_id_requires_same_class()
+{
+    Scene scene;
+    scene.Apply(Msg({Ev(1, "Gunshot", 0)}), 0.0);
+    scene.Apply(Msg({Ev(1, "Footstep", 90)}), 0.1);
+    const auto marks = scene.Snapshot(0.1);
+    CHECK(marks.size() == 2);
+}
+
+static void simultaneous_nearby_same_class_ids_stay_distinct()
+{
+    Scene scene;
+    scene.Apply(Msg({Ev(1, "Footstep", 10), Ev(2, "Footstep", 15)}), 0.0);
+    CHECK(scene.Snapshot(0.0).size() == 2);
+}
+
+static void icon_cap_no_priority_inversion()
+{
+    Scene scene;
+    // Sorted importance: Explosion (1 slot) -> Gunshot (mirrored, 2 slots -> 3 used) -> Alarm (mirrored, 2 slots, full) -> Item (1 slot, must not steal).
+    scene.Apply(Msg({
+        Ev(1, "Explosion", 0, 1.0f),
+        Ev(2, "Gunshot", 30, 0.0f),
+        Ev(3, "Alarm", -30, 0.0f),
+        Ev(4, "Item", 120, 1.0f)
+    }), 0.0);
+    const auto marks = scene.Snapshot(0.0);
+    int markers = 0;
+    bool itemMarked = false;
+    for (const Mark& m : marks)
+    {
+        if (m.marker) { ++markers; }
+        if (m.cls == "Item") { itemMarked = m.marker; }
+    }
+    CHECK(markers == 3 && !itemMarked);
+}
+
+static void active_tracks_are_capped()
+{
+    static const char* classes[] = {"Alarm", "Dog", "Door", "Explosion", "Fire", "Footstep", "GlassBreak",
+        "Gunshot", "Impact", "Item", "Reload", "Throwable", "Vehicle", "Voice"};
+    std::vector<Event> events;
+    for (int i = 0; i < 80; ++i) { events.push_back(Ev(i + 1, classes[i % 14], -180.0f + 4.0f * i)); }
+    Scene scene;
+    scene.Apply(Msg(events), 0.0);
+    CHECK(scene.Snapshot(0.0).size() == 64);
+}
+
+static void pending_propagates_and_skips_icon_slots()
+{
+    Event pend = Ev(1, "Other", 25.0f, 1.0f, 0.6f);
+    pend.pending = true;
+    Event foot = Ev(2, "Footstep", -45.0f, 1.0f, 0.5f);
+
+    Scene scene;
+    scene.Apply(Msg({pend, foot}), 0.0);
+    const auto marks = scene.Snapshot(0.1);
+    CHECK(marks.size() == 2);
+    bool sawPend = false, sawFoot = false;
+    for (const Mark& m : marks)
+    {
+        if (m.cls == "Other") { CHECK(m.pending && !m.marker); sawPend = true; }
+        if (m.cls == "Footstep") { CHECK(!m.pending && m.marker); sawFoot = true; }
+    }
+    CHECK(sawPend && sawFoot);
+
+    Event resolved = Ev(1, "Other", 25.0f, 1.0f, 0.6f);
+    resolved.pending = false;
+    scene.Apply(Msg({resolved}), 0.2);
+    for (const Mark& m : scene.Snapshot(0.2))
+    {
+        if (m.cls == "Other") { CHECK(!m.pending && m.marker && Near(m.onsetAge, 0.0)); }
+    }
+}
+
+static void conf_weights_importance()
+{
+    Event lowConfAlarm = Ev(1, "Alarm", 0.0f, 1.0f, 0.5f);
+    lowConfAlarm.conf = 0.25f;
+    Event highConfFootstep = Ev(2, "Footstep", 90.0f, 1.0f, 0.5f);
+    highConfFootstep.conf = 0.95f;
+
+    Scene scene;
+    scene.Apply(Msg({lowConfAlarm, highConfFootstep}), 0.0);
+    const auto marks = scene.Snapshot(0.0);
+    CHECK(marks.size() == 2 && marks[0].cls == "Footstep" && marks[0].importance > marks[1].importance);
+}
+
+static void merged_level_jump_repulses_onset()
+{
+    Scene scene;
+    scene.Apply(Msg({Ev(1, "Footstep", 15.0f, 1.0f, 0.2f)}), 0.0);
+    scene.Apply(Msg({Ev(1, "Footstep", 15.0f, 1.0f, 0.2f)}), 0.3);
+    CHECK(Near(scene.Snapshot(0.3).at(0).onsetAge, 0.3));
+
+    scene.Apply(Msg({Ev(1, "Footstep", 15.0f, 1.0f, 0.6f)}), 0.5);
+    CHECK(Near(scene.Snapshot(0.5).at(0).onsetAge, 0.0));
+}
+
 int main()
 {
     RUN(event_appears_then_settles);
@@ -203,5 +302,12 @@ int main()
     RUN(level_is_db_mapped);
     RUN(src_filter);
     RUN(level_feeds_trail);
+    RUN(sender_id_requires_same_class);
+    RUN(simultaneous_nearby_same_class_ids_stay_distinct);
+    RUN(icon_cap_no_priority_inversion);
+    RUN(active_tracks_are_capped);
+    RUN(pending_propagates_and_skips_icon_slots);
+    RUN(conf_weights_importance);
+    RUN(merged_level_jump_repulses_onset);
     return g_failures;
 }

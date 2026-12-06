@@ -21,6 +21,14 @@ def test_encode_rejects_unknown_class():
         encode([Event(1, "Other", 1.0, 0.0, 0.0, 0.5)], "stereo", 0.0)
 
 
+def test_encode_pending_event_and_non_pending_omits_flag():
+    normal = json.loads(encode([Event(1, "Door", 0.9, 10.0, 1.0, 0.5)], "surround", 1.0))
+    assert "pending" not in normal["events"][0]
+    pending = json.loads(encode([Event(0, "Other", 0.0, -30.0, 0.0, 0.4, pending=True)], "stereo", 1.1))
+    assert pending["events"][0]["cls"] == "Other"
+    assert pending["events"][0]["pending"] is True
+
+
 def test_sender_reaches_all_ports():
     receivers = []
     for port in (47861, 47862):
@@ -29,8 +37,26 @@ def test_sender_reaches_all_ports():
         s.settimeout(2)
         receivers.append(s)
     try:
-        Sender([47861, 47862]).send(b"x")
+        with Sender([47861, 47862]) as sender:
+            sender.send(b"x")
+        assert sender.socket is None
+        sender.send(b"after-close")
         assert [s.recv(16) for s in receivers] == [b"x", b"x"]
     finally:
         for s in receivers:
             s.close()
+
+
+def test_cli_config_and_port_validation(tmp_path):
+    from halo_analyzer.__main__ import load_config, parse_ports
+
+    with pytest.raises(SystemExit, match="not found"):
+        load_config(tmp_path / "missing.json")
+    bad_cfg = tmp_path / "bad.json"
+    bad_cfg.write_text('{"unknown_key": 1}', encoding="utf-8")
+    with pytest.raises(SystemExit, match="unknown config keys"):
+        load_config(bad_cfg)
+    assert parse_ports("47800, 47801") == [47800, 47801]
+    for bad in ("", "0", "65536", "abc"):
+        with pytest.raises(SystemExit):
+            parse_ports(bad)

@@ -1,6 +1,8 @@
 #include "Config.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 
@@ -38,12 +40,27 @@ Config LoadConfig(const std::filesystem::path& path)
         Report("cannot parse " + path.string() + ", using defaults");
         return config;
     }
-    Read(root, "port", config.port);
+    int port = config.port;
+    Read(root, "port", port);
+    if (port >= 1 && port <= 65535) { config.port = port; }
+    else { Report("port out of range [1, 65535], using the default"); }
+
     Read(root, "monitor", config.monitor);
     Read(root, "labels_hotkey", config.labelsHotkey);
     Read(root, "quit_hotkey", config.quitHotkey);
-    Read(root, "view_pitch_degrees", config.viewPitchDegrees);
+
+    float pitch = config.viewPitchDegrees;
+    Read(root, "view_pitch_degrees", pitch);
+    if (std::isfinite(pitch) && pitch >= 0.0f && pitch <= 89.0f) { config.viewPitchDegrees = pitch; }
+    else { Report("view_pitch_degrees out of range [0, 89], using the default"); }
+
     Read(root, "src", config.src);
+
+    int maxMarkers = config.maxMarkers;
+    Read(root, "max_markers", maxMarkers);
+    if (maxMarkers >= 1 && maxMarkers <= 16) { config.maxMarkers = maxMarkers; }
+    else { Report("max_markers out of range [1, 16], using the default"); }
+
     return config;
 }
 

@@ -4,5 +4,6 @@
   "labels_hotkey": "Ctrl+Alt+L",
   "quit_hotkey": "Ctrl+Alt+Q",
   "view_pitch_degrees": 30.0,
-  "src": "model"
+  "src": "model",
+  "max_markers": 6
 }

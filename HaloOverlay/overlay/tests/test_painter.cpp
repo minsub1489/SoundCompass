@@ -3,6 +3,9 @@
 #include "Geometry.h"
 #include "Painter.h"
 
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
 #include <d2d1.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -141,6 +144,61 @@ static void no_text_by_default()
     CHECK(plain.Pixels() != labelled.Pixels());
 }
 
+static void pending_draws_ring_without_icon()
+{
+    Canvas canvas;
+    Mark pending = MakeMark("Other", 90, std::nullopt);
+    pending.marker = false;
+    pending.pending = true;
+    pending.onsetAge = 0.1f;
+    canvas.Paint({pending}, true);
+    const auto px = canvas.Pixels();
+    CHECK(AlphaAt(px, 800, 450) == 0);
+    // Edge marker ellipse on the right must stay blank (no icon/label drawn for pending).
+    const Vec2 edge = kCentre + geom::EdgePoint(90, Vec2{kW * 0.5 * 0.75, kH * 0.5 * 0.75});
+    CHECK(!AnyAlpha(px, edge, 12));
+}
+
+static void repeated_frames_use_static_cache_and_benchmark()
+{
+    Canvas canvas;
+    Painter painter(canvas.target.Get(), canvas.wic.Get(), HALO_ICONS_DIR);
+    CHECK(painter.Ok());
+    std::vector<Mark> marks = {
+        MakeMark("Gunshot", 0, 30.0f),
+        MakeMark("Footstep", 90, 4.0f),
+        MakeMark("Door", -90, 12.0f),
+    };
+    PaintParams params;
+    params.sizePixels = Vec2{kW, kH};
+    params.labels = true;
+
+    auto drawOne = [&]()
+    {
+        canvas.target->BeginDraw();
+        canvas.target->Clear(D2D1::ColorF(0, 0, 0, 0));
+        painter.Paint(marks, params);
+        CHECK(SUCCEEDED(canvas.target->EndDraw()));
+    };
+
+    drawOne();
+    const auto px1 = canvas.Pixels();
+    drawOne();
+    const auto px2 = canvas.Pixels();
+    CHECK(px1 == px2);
+
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < 100; ++i)
+    {
+        canvas.target->BeginDraw();
+        canvas.target->Clear(D2D1::ColorF(0, 0, 0, 0));
+        painter.Paint(marks, params);
+        CHECK(SUCCEEDED(canvas.target->EndDraw()));
+    }
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / 100.0;
+    std::printf("INFO painter_100_frames_wic_mean_ms=%.4f\n", ms);
+}
+
 static void sample_image()
 {
     Canvas canvas;
@@ -153,7 +211,7 @@ static void sample_image()
     marks.push_back(front);
     marks.push_back(back);
     canvas.Paint(marks, false);
-    canvas.Save(L"painter_sample.png");
+    canvas.Save((std::filesystem::temp_directory_path() / L"painter_sample.png").c_str());
 }
 
 int main()
@@ -163,6 +221,8 @@ int main()
     RUN(centre_stays_clear);
     RUN(right_sound_draws_on_right);
     RUN(no_text_by_default);
+    RUN(pending_draws_ring_without_icon);
+    RUN(repeated_frames_use_static_cache_and_benchmark);
     if (g_failures == 0) { sample_image(); }
     return g_failures;
 }

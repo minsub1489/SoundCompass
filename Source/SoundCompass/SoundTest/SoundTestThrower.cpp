@@ -110,6 +110,11 @@ void ASoundTestThrower::Tick(float DeltaSeconds)
 		{
 			// release: the throwable leaves the hand on an arc
 			const FSoundTestThrowable* T = Current();
+			if (!T)
+			{
+				FinishThrow();
+				break;
+			}
 			Projectile->SetWorldLocation(ThrowStart);
 			Projectile->SetHiddenInGame(false);
 			PlaySoundAt(T->ThrowSound, ThrowStart, TEXT("Throw"));
@@ -128,6 +133,11 @@ void ASoundTestThrower::Tick(float DeltaSeconds)
 		if (Alpha >= 1.0f)
 		{
 			const FSoundTestThrowable* T = Current();
+			if (!T)
+			{
+				FinishThrow();
+				break;
+			}
 			if (T->BounceSounds.Num() == 0)
 			{
 				// nothing to bounce (molotov): it breaks where it lands
@@ -157,11 +167,19 @@ void ASoundTestThrower::Tick(float DeltaSeconds)
 		if (Alpha >= 1.0f)
 		{
 			const FSoundTestThrowable* T = Current();
-			PlaySoundAt(T->BounceSounds[FMath::RandRange(0, T->BounceSounds.Num() - 1)], RollEnd, TEXT("Throw"), 0.5f);
+			if (!T)
+			{
+				FinishThrow();
+				break;
+			}
+			if (T->BounceSounds.Num() > 0)
+			{
+				PlaySoundAt(T->BounceSounds[FMath::RandRange(0, T->BounceSounds.Num() - 1)], RollEnd, TEXT("Throw"), 0.5f);
+			}
 
 			State = EState::Fusing;
 			StateTime = 0.0f;
-			StateDuration = Current()->FuseTime;
+			StateDuration = T->FuseTime;
 		}
 		break;
 	}
@@ -233,6 +251,11 @@ void ASoundTestThrower::StartThrow()
 void ASoundTestThrower::Detonate()
 {
 	const FSoundTestThrowable* T = Current();
+	if (!T)
+	{
+		FinishThrow();
+		return;
+	}
 
 	if (T->DetonateSounds.Num() > 0)
 	{

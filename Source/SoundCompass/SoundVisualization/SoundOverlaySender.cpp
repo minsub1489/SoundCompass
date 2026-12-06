@@ -44,6 +44,23 @@ FString ToOverlayClass(FName Category)
         {
             if (Lower.Contains(Vehicle)) { return TEXT("Vehicle"); }
         }
+        for (const TCHAR* Dog : {TEXT("dog"), TEXT("bark")})
+        {
+            if (Lower.Contains(Dog)) { return TEXT("Dog"); }
+        }
+        for (const TCHAR* Fire : {TEXT("fire"), TEXT("flame"), TEXT("burn")})
+        {
+            if (Lower.Contains(Fire)) { return TEXT("Fire"); }
+        }
+        for (const TCHAR* Impact : {TEXT("impact"), TEXT("thud"), TEXT("crash")})
+        {
+            if (Lower.Contains(Impact)) { return TEXT("Impact"); }
+        }
+        for (const TCHAR* Item : {TEXT("item"), TEXT("pickup"), TEXT("heal")})
+        {
+            if (Lower.Contains(Item)) { return TEXT("Item"); }
+        }
+        if (Lower.Contains(TEXT("reload"))) { return TEXT("Reload"); }
     }
     return TEXT("Other");
 }
@@ -87,36 +104,57 @@ bool IsEnabled() { return CVarExternalOverlay.GetValueOnGameThread() != 0; }
 
 TArray<int32> Ports()
 {
-    TArray<FString> Parts;
-    CVarExternalOverlayPorts.GetValueOnGameThread().ParseIntoArray(Parts, TEXT(","));
-    TArray<int32> Out;
-    for (const FString& Part : Parts)
+    static bool bInitialized = false;
+    static FString CachedRaw;
+    static TArray<int32> CachedPorts;
+    const FString Raw = CVarExternalOverlayPorts.GetValueOnGameThread();
+    if (!bInitialized || Raw != CachedRaw)
     {
-        const int32 Port = FCString::Atoi(*Part.TrimStartAndEnd());
-        if (Port > 0 && Port < 65536) { Out.Add(Port); }
+        bInitialized = true;
+        CachedRaw = Raw;
+        CachedPorts.Reset();
+        TArray<FString> Parts;
+        Raw.ParseIntoArray(Parts, TEXT(","));
+        for (const FString& Part : Parts)
+        {
+            const int32 Port = FCString::Atoi(*Part.TrimStartAndEnd());
+            if (Port > 0 && Port < 65536) { CachedPorts.Add(Port); }
+        }
     }
-    return Out;
+    return CachedPorts;
 }
 
 FSender::~FSender()
 {
-    if (Socket) { ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->DestroySocket(Socket); }
+    if (Socket)
+    {
+        if (ISocketSubsystem* Subsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
+        {
+            Subsystem->DestroySocket(Socket);
+        }
+        Socket = nullptr;
+    }
+    LoopbackAddr.Reset();
 }
 
 void FSender::Send(const FString& Json, const TArray<int32>& Ports)
 {
+    if (Ports.IsEmpty()) { return; }
     ISocketSubsystem* Subsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
     if (!Subsystem) { return; }
     if (!Socket) { Socket = Subsystem->CreateSocket(NAME_DGram, TEXT("SoundCompassOverlay"), false); }
     if (!Socket) { return; }
+    if (!LoopbackAddr.IsValid())
+    {
+        LoopbackAddr = Subsystem->CreateInternetAddr();
+        LoopbackAddr->SetLoopbackAddress();
+    }
     const FTCHARToUTF8 Utf8(*Json);
-    const TSharedRef<FInternetAddr> Address = Subsystem->CreateInternetAddr();
-    Address->SetLoopbackAddress();
     for (const int32 Port : Ports)
     {
-        Address->SetPort(Port);
+        LoopbackAddr->SetPort(Port);
         int32 Sent = 0;
-        Socket->SendTo(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length(), Sent, *Address);
+        Socket->SendTo(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length(), Sent, *LoopbackAddr);
     }
 }
 }

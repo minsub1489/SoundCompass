@@ -51,3 +51,7 @@ Thumbs.db
 HaloOverlay/overlay/build/
 HaloOverlay/**/__pycache__/
 HaloOverlay/**/.venv/
+
+# Pineburst agent state
+.pineburst/
+.pineburst-worktrees/

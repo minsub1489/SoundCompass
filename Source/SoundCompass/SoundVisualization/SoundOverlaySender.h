@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "SoundVisualization/SoundVisualizationSubsystem.h"
 
+class FInternetAddr;
 class FSocket;
 
 /**
@@ -29,5 +30,6 @@ public:
 
 private:
     FSocket* Socket = nullptr;
+    TSharedPtr<FInternetAddr> LoopbackAddr;
 };
 }

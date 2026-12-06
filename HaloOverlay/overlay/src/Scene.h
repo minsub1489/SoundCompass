@@ -19,6 +19,7 @@ struct SceneConfig
     float holdSeconds = 0.60f;
     float fadeSeconds = 0.80f;
     int maxMarkers = 4;
+    size_t maxTracks = 64;
     float mergeDegrees = 20.0f;
     float mirrorBelowFb = 0.5f;
 };
@@ -36,6 +37,7 @@ struct Mark
     float importance = 0.0f;
     bool mirrored = false;
     bool marker = false;     // gets an edge icon (the most important tracks only)
+    bool pending = false;
     SoundCompassPresentation::EnvelopeTrail trail;
 };
 

@@ -16,6 +16,7 @@ struct Config
     std::string quitHotkey = "Ctrl+Alt+Q";
     float viewPitchDegrees = 30.0f;
     std::string src = "model";
+    int maxMarkers = 4;
 };
 
 /** Defaults for a missing file; a broken file or a wrongly typed key also falls back (reported via OutputDebugString). */

@@ -21,6 +21,12 @@ bool FSoundOverlaySenderTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Gunshot"), ToOverlayClass(TEXT("Gunshot")), FString(TEXT("Gunshot")));
     TestEqual(TEXT("Dog"), ToOverlayClass(TEXT("Dog")), FString(TEXT("Dog")));
     TestEqual(TEXT("glassbreak"), ToOverlayClass(TEXT("glassbreak")), FString(TEXT("GlassBreak")));
+    TestEqual(TEXT("DogBark"), ToOverlayClass(TEXT("DogBark")), FString(TEXT("Dog")));
+    TestEqual(TEXT("Campfire"), ToOverlayClass(TEXT("Campfire")), FString(TEXT("Fire")));
+    TestEqual(TEXT("HeavyThud"), ToOverlayClass(TEXT("HeavyThud")), FString(TEXT("Impact")));
+    TestEqual(TEXT("ItemPickup"), ToOverlayClass(TEXT("ItemPickup")), FString(TEXT("Item")));
+    TestEqual(TEXT("WeaponReload"), ToOverlayClass(TEXT("WeaponReload")), FString(TEXT("Reload")));
+    TestEqual(TEXT("BulletImpact"), ToOverlayClass(TEXT("BulletImpact")), FString(TEXT("Gunshot")));
 
     FSoundCompassSourceFrame Playing;
     Playing.SourceId = 7;

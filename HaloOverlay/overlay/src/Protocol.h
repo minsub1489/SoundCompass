@@ -21,6 +21,7 @@ struct Event
     std::optional<float> distM;
     std::optional<DistBin> distBin;
     std::optional<float> elevM;
+    bool pending = false;
 };
 
 struct Message

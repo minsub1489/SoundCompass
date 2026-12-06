@@ -2,7 +2,7 @@ from typing import Dict, Callable, List
 import torch
 import torch.nn as nn
 from torch import Tensor
-from torchvision.ops.misc import ConvNormActivation
+from torchvision.ops.misc import Conv2dNormActivation as ConvNormActivation
 
 from .utils import make_divisible, cnn_out_size
 

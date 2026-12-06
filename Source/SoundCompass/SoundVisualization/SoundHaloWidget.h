@@ -103,6 +103,7 @@ public:
 
 protected:
     virtual void NativeConstruct() override;
+    virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
     virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
         const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId,
@@ -124,4 +125,5 @@ private:
     TArray<float> OnsetAges;
     TArray<FMarkerTrack> Tracks;
     float CurrentPitch = 30.0f;
+    float UpdateAccumulator = 1.0f / 30.0f;
 };

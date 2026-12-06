@@ -33,28 +33,65 @@ void Scene::Apply(const Message& message, double now)
         tracks_.end());
     if (message.src != config_.srcFilter) { return; }
 
+    std::vector<bool> touched(tracks_.size(), false);
+    const auto touch = [&](size_t idx, const Event& event, bool isNew)
+    {
+        Track& track = tracks_[idx];
+        const float prevLevel = track.last.level;
+        const bool wasPending = track.last.pending;
+        if (!isNew && ((wasPending && !event.pending) ||
+            (event.level - prevLevel >= 0.15f && (now - track.onset) >= 0.25)))
+        {
+            track.onset = now;
+        }
+        track.senderId = event.id;
+        track.last = event;
+        track.lastSeen = now;
+        track.trail.Observe(event.level, now, 0.0f, config_.holdSeconds, config_.fadeSeconds);
+        touched[idx] = true;
+    };
+
+    // Pass 1: exact senderId + class match so restarted/stateless IDs never hijack another class's track.
+    std::vector<const Event*> unmatched;
+    unmatched.reserve(message.events.size());
     for (const Event& event : message.events)
     {
-        auto same = std::find_if(tracks_.begin(), tracks_.end(), [&](const Track& t) { return t.senderId == event.id; });
-        if (same == tracks_.end())
+        bool matched = false;
+        for (size_t i = 0; i < tracks_.size(); ++i)
         {
-            same = std::find_if(tracks_.begin(), tracks_.end(), [&](const Track& t)
+            if (tracks_[i].senderId == event.id && tracks_[i].last.cls == event.cls)
             {
-                return t.last.cls == event.cls && std::fabs(AngleDiff(t.last.az, event.az)) <= config_.mergeDegrees;
-            });
+                touch(i, event, false);
+                matched = true;
+                break;
+            }
         }
-        if (same == tracks_.end())
+        if (!matched) { unmatched.push_back(&event); }
+    }
+
+    // Pass 2: merge unseen IDs by (cls, azimuth) only into tracks not already claimed in this message.
+    for (const Event* event : unmatched)
+    {
+        bool merged = false;
+        for (size_t i = 0; i < tracks_.size(); ++i)
+        {
+            if (!touched[i] && tracks_[i].last.cls == event->cls &&
+                std::fabs(AngleDiff(tracks_[i].last.az, event->az)) <= config_.mergeDegrees)
+            {
+                touch(i, *event, false);
+                merged = true;
+                break;
+            }
+        }
+        if (!merged && tracks_.size() < config_.maxTracks)
         {
             Track track;
             track.key = nextKey_++;
             track.onset = now;
             tracks_.push_back(track);
-            same = tracks_.end() - 1;
+            touched.push_back(false);
+            touch(tracks_.size() - 1, *event, true);
         }
-        same->senderId = event.id;
-        same->last = event;
-        same->lastSeen = now;
-        same->trail.Observe(event.level, now, 0.0f, config_.holdSeconds, config_.fadeSeconds);
     }
 }
 
@@ -69,14 +106,16 @@ std::vector<Mark> Scene::Snapshot(double now) const
         std::optional<float> distance = track.last.distM;
         if (!distance && track.last.distBin) { distance = BinCentreMeters(*track.last.distBin); }
         const float db = track.last.level * 60.0f - 60.0f; // protocol: level = (dB + 60) / 60
-        const float importance = SoundCompassImportance::Score(StyleOf(track.last.cls).baseImportance,
+        const float rawImportance = SoundCompassImportance::Score(StyleOf(track.last.cls).baseImportance,
             distance ? *distance : std::numeric_limits<float>::quiet_NaN(), db);
+        const float importance = rawImportance * std::clamp(track.last.conf, 0.25f, 1.0f);
         ranked.push_back({&track, alpha, importance});
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](const Ranked& a, const Ranked& b) { return a.importance > b.importance; });
 
     std::vector<Mark> marks;
     int iconSlots = 0; // the icon cap counts icons on screen, so a mirrored track uses two
+    bool iconBudgetFull = false;
     for (size_t index = 0; index < ranked.size(); ++index)
     {
         const Track& track = *ranked[index].track;
@@ -90,9 +129,21 @@ std::vector<Mark> Scene::Snapshot(double now) const
         mark.alpha = ranked[index].alpha;
         mark.onsetAge = static_cast<float>(now - track.onset);
         mark.importance = ranked[index].importance;
+        mark.pending = track.last.pending;
         const bool mirrored = track.last.fb < config_.mirrorBelowFb;
-        mark.marker = iconSlots + (mirrored ? 2 : 1) <= config_.maxMarkers;
-        if (mark.marker) { iconSlots += mirrored ? 2 : 1; }
+        if (!mark.pending)
+        {
+            const int slotsNeeded = mirrored ? 2 : 1;
+            if (!iconBudgetFull && iconSlots + slotsNeeded <= config_.maxMarkers)
+            {
+                mark.marker = true;
+                iconSlots += slotsNeeded;
+            }
+            else
+            {
+                iconBudgetFull = true;
+            }
+        }
         mark.trail = track.trail;
         if (mirrored)
         {

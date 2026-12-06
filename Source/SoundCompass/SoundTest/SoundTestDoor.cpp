@@ -74,6 +74,8 @@ void ASoundTestDoor::Tick(float DeltaSeconds)
 
 	StateTime += DeltaSeconds;
 
+	const float SafeMoveTime = FMath::Max(MoveTime, KINDA_SMALL_NUMBER);
+
 	switch (State)
 	{
 	case ESoundTestDoorState::Closed:
@@ -84,7 +86,7 @@ void ASoundTestDoor::Tick(float DeltaSeconds)
 		break;
 
 	case ESoundTestDoorState::Opening:
-		OpenAmount = FMath::Clamp(StateTime / MoveTime, 0.0f, 1.0f);
+		OpenAmount = FMath::Clamp(StateTime / SafeMoveTime, 0.0f, 1.0f);
 		if (OpenAmount >= 1.0f)
 		{
 			SetState(ESoundTestDoorState::Open);
@@ -99,7 +101,7 @@ void ASoundTestDoor::Tick(float DeltaSeconds)
 		break;
 
 	case ESoundTestDoorState::Closing:
-		OpenAmount = 1.0f - FMath::Clamp(StateTime / MoveTime, 0.0f, 1.0f);
+		OpenAmount = 1.0f - FMath::Clamp(StateTime / SafeMoveTime, 0.0f, 1.0f);
 		if (OpenAmount <= 0.0f)
 		{
 			SetState(ESoundTestDoorState::Closed);

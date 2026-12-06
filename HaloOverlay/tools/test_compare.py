@@ -62,6 +62,22 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(r["n_truth"], 1)
         self.assertEqual(r["recall"], 1.0)
 
+    def test_two_pass_prefers_exact_class_and_computes_precision_f1_fragmentation(self):
+        records = [
+            rec(0.0, "ue", [{**ev(1, "Door", 0), "dist_bin": "near"}]),
+            rec(0.1, "model", [ev(10, "Gunshot", 5)]),
+            rec(0.2, "model", [{**ev(11, "Door", 0), "dist_bin": "near"}]),
+            rec(0.3, "model", [ev(12, "Door", 0)]),
+        ]
+        r = compare(records)
+        self.assertEqual(r["recall"], 1.0)
+        self.assertEqual(r["class_acc"], 1.0)
+        self.assertAlmostEqual(r["precision"], 1.0 / 3.0)
+        self.assertAlmostEqual(r["f1"], 0.5)
+        self.assertAlmostEqual(r["fragmentation"], 3.0)
+        self.assertEqual(r["dist_bin_acc"], 1.0)
+        self.assertAlmostEqual(r["per_class"]["Door"]["f1"], 2.0 / 3.0)
+
 
 if __name__ == "__main__":
     unittest.main()

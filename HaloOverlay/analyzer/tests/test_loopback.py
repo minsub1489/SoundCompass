@@ -76,3 +76,69 @@ def test_read_error_reopens_instead_of_crashing():
 def test_default_render_id_is_a_device_id():
     device_id = default_render_id()
     assert device_id is None or device_id.startswith("{")
+
+
+def test_lookup_error_retries_instead_of_crashing():
+    attempts = 0
+    terminated = 0
+
+    class Stream:
+        def read(self, frames, exception_on_overflow=False):
+            return np.zeros(frames * 2, np.float32).tobytes()
+
+        def close(self):
+            pass
+
+    class PyAudio:
+        def get_default_wasapi_loopback(self):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise LookupError("no loopback analogue yet")
+            return {"index": 1, "defaultSampleRate": 48000.0, "maxInputChannels": 2}
+
+        def open(self, format, channels, rate, input, input_device_index, frames_per_buffer):
+            return Stream()
+
+        def terminate(self):
+            nonlocal terminated
+            terminated += 1
+
+    backend = SimpleNamespace(PyAudio=PyAudio, paFloat32=1)
+    source = LoopbackSource(check_s=60.0, retry_s=0.0, backend=backend, default_id=lambda: "dev")
+    blocks = iter(source)
+    block, sr = next(blocks)
+    assert block.shape[1] == 2 and sr == 48000
+    assert attempts == 2 and terminated == 1
+
+
+def test_stream_close_error_still_terminates_portaudio():
+    terminated = 0
+    reads = 0
+
+    class Stream:
+        def read(self, frames, exception_on_overflow=False):
+            nonlocal reads
+            reads += 1
+            if reads == 2:
+                raise OSError(-9999, "device unplugged")
+            return np.zeros(frames * 2, np.float32).tobytes()
+
+        def close(self):
+            raise OSError(-9999, "close failed after unplug")
+
+    class PyAudio:
+        def get_default_wasapi_loopback(self):
+            return {"index": 1, "defaultSampleRate": 48000.0, "maxInputChannels": 2}
+
+        def open(self, format, channels, rate, input, input_device_index, frames_per_buffer):
+            return Stream()
+
+        def terminate(self):
+            nonlocal terminated
+            terminated += 1
+
+    backend = SimpleNamespace(PyAudio=PyAudio, paFloat32=1)
+    source = LoopbackSource(check_s=60.0, retry_s=0.0, backend=backend, default_id=lambda: "dev")
+    assert len(list(itertools.islice(source, 2))) == 2
+    assert terminated == 2

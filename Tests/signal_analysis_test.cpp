@@ -20,7 +20,7 @@ std::vector<float> Tone(int Rate, int Channels, double Frequency, float Amplitud
     {
         for (int c = 0; c < Channels; ++c)
         {
-            Samples[i * Channels + c] = Amplitude * std::sin(2 * Pi * Frequency * i / Rate);
+            Samples[i * Channels + c] = Amplitude * static_cast<float>(std::sin(2 * Pi * Frequency * i / Rate));
         }
     }
     return Samples;

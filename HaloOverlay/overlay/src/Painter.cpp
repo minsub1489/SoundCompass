@@ -120,18 +120,25 @@ D2D1_POINT_2F P(Vec2 v) { return D2D1::Point2F(static_cast<float>(v.x), static_c
 
 Painter::Painter(ID2D1RenderTarget* target, IWICImagingFactory* wic, const std::filesystem::path& iconsDir) : rt_(target)
 {
+    if (!rt_) { return; }
     rt_->GetFactory(&factory_);
-    rt_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &brush_);
+    if (!factory_ || FAILED(rt_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &brush_))) { return; }
     const auto stroke = [&](D2D1_CAP_STYLE cap, ComPtr<ID2D1StrokeStyle>& out)
     {
-        factory_->CreateStrokeStyle(D2D1::StrokeStyleProperties(cap, cap, cap, D2D1_LINE_JOIN_ROUND), nullptr, 0, &out);
+        return SUCCEEDED(factory_->CreateStrokeStyle(
+            D2D1::StrokeStyleProperties(cap, cap, cap, D2D1_LINE_JOIN_ROUND), nullptr, 0, &out));
     };
-    stroke(D2D1_CAP_STYLE_FLAT, flat_);
-    stroke(D2D1_CAP_STYLE_ROUND, round_);
-    DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf()));
+    if (!stroke(D2D1_CAP_STYLE_FLAT, flat_) || !stroke(D2D1_CAP_STYLE_ROUND, round_)) { return; }
+    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf()))) || !dwrite_)
+    {
+        return;
+    }
+    ok_ = true;
 
+    if (!wic) { return; }
     // The team's icons, same names as IconFor in SoundHaloWidget.cpp; missing files fall back to the wave glyph.
-    for (const wchar_t* name : {L"Airplane", L"Bullet", L"Door", L"Footprint", L"GlassBreak", L"Grenade", L"Throw", L"Wheel"})
+    for (const wchar_t* name : {L"Bullet", L"Door", L"Footprint", L"GlassBreak", L"Grenade", L"Throw", L"Wheel"})
     {
         ComPtr<IWICBitmapDecoder> decoder;
         ComPtr<IWICBitmapFrameDecode> frame;
@@ -183,22 +190,31 @@ void Painter::Triangle(Vec2 a, Vec2 b, Vec2 c, const Rgba& color)
     rt_->FillGeometry(path.Get(), brush_.Get());
 }
 
-void Painter::Polygon(const std::vector<Vec2>& points, const Rgba& color)
+ComPtr<ID2D1PathGeometry> Painter::CreateQuadGeometry(const Vec2 quad[4]) const
 {
-    if (points.size() < 3 || color.a <= 0.0f) { return; }
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
-    if (FAILED(factory_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) { return; }
-    sink->BeginFigure(P(points[0]), D2D1_FIGURE_BEGIN_FILLED);
-    for (size_t i = 1; i < points.size(); ++i) { sink->AddLine(P(points[i])); }
+    if (FAILED(factory_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) { return nullptr; }
+    sink->BeginFigure(P(quad[0]), D2D1_FIGURE_BEGIN_FILLED);
+    sink->AddLine(P(quad[1]));
+    sink->AddLine(P(quad[2]));
+    sink->AddLine(P(quad[3]));
     sink->EndFigure(D2D1_FIGURE_END_CLOSED);
     sink->Close();
+    return path;
+}
+
+void Painter::FillQuad(const Vec2 quad[4], const Rgba& color)
+{
+    if (color.a <= 0.0f) { return; }
+    ComPtr<ID2D1PathGeometry> path = CreateQuadGeometry(quad);
+    if (!path) { return; }
     brush_->SetColor(D2D1::ColorF(color.r, color.g, color.b, color.a));
     rt_->FillGeometry(path.Get(), brush_.Get());
 }
 
-void Painter::LoopShape(const std::vector<Vec2>& outer, const std::vector<Vec2>& inner, const std::vector<float>& alpha,
-    bool filled, float alphaScale, float strokeWidth)
+ComPtr<ID2D1PathGeometry> Painter::CreateLoopGeometry(const std::vector<Vec2>& outer, const std::vector<Vec2>& inner,
+    const std::vector<float>& alpha, bool filled, float alphaScale, float& outAlpha) const
 {
     // Segment i joins point i and i+1; runs of visible segments (dashed rings have gaps) become figures.
     const size_t count = alpha.size();
@@ -212,13 +228,13 @@ void Painter::LoopShape(const std::vector<Vec2>& outer, const std::vector<Vec2>&
         ++visible;
         if (start == count && alpha[(i + count - 1) % count] <= 0.0f) { start = i; }
     }
-    if (visible == 0) { return; }
+    if (visible == 0) { outAlpha = 0.0f; return nullptr; }
     const bool whole = visible == count;
     if (whole) { start = 0; }
 
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
-    if (FAILED(factory_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) { return; }
+    if (FAILED(factory_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) { outAlpha = 0.0f; return nullptr; }
     sink->SetFillMode(D2D1_FILL_MODE_ALTERNATE);
     const auto edge = [&](const std::vector<Vec2>& line, size_t from, size_t segmentsInRun, bool closed)
     {
@@ -252,9 +268,16 @@ void Painter::LoopShape(const std::vector<Vec2>& outer, const std::vector<Vec2>&
         done += run;
     }
     sink->Close();
-    brush_->SetColor(D2D1::ColorF(0, 0, 0, alphaScale * sum / visible));
-    if (filled) { rt_->FillGeometry(path.Get(), brush_.Get()); }
-    else { rt_->DrawGeometry(path.Get(), brush_.Get(), strokeWidth, round_.Get()); }
+    outAlpha = alphaScale * sum / visible;
+    return path;
+}
+
+void Painter::DrawLoopGeometry(ID2D1PathGeometry* geo, bool filled, float alpha, float strokeWidth)
+{
+    if (!geo || alpha <= 0.0f) { return; }
+    brush_->SetColor(D2D1::ColorF(0, 0, 0, alpha));
+    if (filled) { rt_->FillGeometry(geo, brush_.Get()); }
+    else { rt_->DrawGeometry(geo, brush_.Get(), strokeWidth, round_.Get()); }
 }
 
 void Painter::Disc(Vec2 centre, float radius, const Rgba& c)
@@ -274,36 +297,180 @@ void Painter::Rect(Vec2 min, Vec2 max, const Rgba& c)
 
 void Painter::Arc(Vec2 centre, float radius, float a0, float a1, float thickness, const Rgba& c)
 {
-    std::vector<Vec2> points;
+    arcScratch_.clear();
     for (int i = 0; i <= 10; ++i)
     {
         const double theta = Lerp(a0, a1, i / 10.0f);
-        points.push_back(centre + Vec2{std::cos(theta), std::sin(theta)} * radius);
+        arcScratch_.push_back(centre + Vec2{std::cos(theta), std::sin(theta)} * radius);
     }
-    Polyline(points, thickness, c);
+    Polyline(arcScratch_, thickness, c);
 }
 
-Vec2 Painter::MeasureText(const std::wstring& text, IDWriteTextFormat* format) const
+ComPtr<IDWriteTextLayout> Painter::MakeTextLayout(const std::wstring& text, IDWriteTextFormat* format,
+    Vec2& outSize) const
 {
+    outSize = {};
+    if (!dwrite_ || !format) { return nullptr; }
     ComPtr<IDWriteTextLayout> layout;
     DWRITE_TEXT_METRICS metrics{};
     if (FAILED(dwrite_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), format, 4096, 4096, &layout)) ||
-        FAILED(layout->GetMetrics(&metrics))) { return {}; }
-    return {metrics.widthIncludingTrailingWhitespace, metrics.height};
+        FAILED(layout->GetMetrics(&metrics))) { return nullptr; }
+    outSize = {metrics.widthIncludingTrailingWhitespace, metrics.height};
+    return layout;
 }
 
-void Painter::Text(Vec2 topLeft, const std::wstring& text, IDWriteTextFormat* format, float alpha)
+void Painter::DrawTextLayout(Vec2 topLeft, IDWriteTextLayout* layout, float alpha)
 {
+    if (!ok_ || !layout || alpha <= 0.0f) { return; }
     brush_->SetColor(D2D1::ColorF(0.95f, 0.97f, 1.0f, alpha));
-    rt_->DrawText(text.c_str(), static_cast<UINT32>(text.size()), format,
-        D2D1::RectF(static_cast<float>(topLeft.x), static_cast<float>(topLeft.y), static_cast<float>(topLeft.x) + 4096,
-            static_cast<float>(topLeft.y) + 4096), brush_.Get());
+    rt_->DrawTextLayout(P(topLeft), layout, brush_.Get());
+}
+
+void Painter::BuildLoopGeometryData(float loopRadius, const std::vector<Rgba>& colors, const std::vector<float>& widths,
+    float farAlpha, const geom::View& view, Vec2 centre, float radius, float pixelScale,
+    LoopScratch& outLoop, std::vector<DynSegment>& outSegments)
+{
+    using namespace geom;
+    const size_t count = colors.size();
+    loopPoints_.resize(count);
+    loopHalves_.resize(count);
+    loopDepths_.resize(count);
+    loopTints_.resize(count);
+    for (size_t i = 0; i < count; ++i)
+    {
+        const Projected p = Project(RingPoint(360.0f * i / count) * loopRadius, view);
+        const float farAmount = FarAmount(p.depth, view);
+        Rgba color = Desaturate(colors[i], Lerp(1.0f, 0.45f, farAmount));
+        color.a *= Lerp(1.0f, farAlpha, farAmount);
+        loopPoints_[i] = centre + p.screen * radius;
+        loopHalves_[i] = 0.5f * widths[i] * std::min(p.scale, 1.5f) * pixelScale;
+        loopTints_[i] = color;
+        loopDepths_[i] = p.depth;
+    }
+
+    outLoop.outer.clear();
+    outLoop.inner.clear();
+    outLoop.outerShadow.clear();
+    outLoop.innerShadow.clear();
+    outLoop.alpha.clear();
+    outLoop.outer.reserve(count);
+    outLoop.inner.reserve(count);
+    outLoop.outerShadow.reserve(count);
+    outLoop.innerShadow.reserve(count);
+    outLoop.alpha.reserve(count);
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        const Vec2 tangent = loopPoints_[(i + 1) % count] - loopPoints_[(i + count - 1) % count];
+        const Vec2 normal = SafeNormal(Vec2{-tangent.y, tangent.x});
+        outLoop.outer.push_back(loopPoints_[i] + normal * loopHalves_[i]);
+        outLoop.inner.push_back(loopPoints_[i] - normal * loopHalves_[i]);
+        outLoop.outerShadow.push_back(loopPoints_[i] + normal * (loopHalves_[i] + 5.5));
+        outLoop.innerShadow.push_back(loopPoints_[i] - normal * (loopHalves_[i] + 5.5));
+    }
+    for (size_t i = 0; i < count; ++i)
+    {
+        const size_t next = (i + 1) % count;
+        const Rgba color = Lerp(loopTints_[i], loopTints_[next], 0.5f);
+        outLoop.alpha.push_back(color.a);
+        outSegments.push_back({{outLoop.outer[i], outLoop.outer[next], outLoop.inner[next], outLoop.inner[i]},
+            color, 0.5f * (loopDepths_[i] + loopDepths_[next])});
+    }
+}
+
+void Painter::EnsureStaticCache(const PaintParams& params, const geom::View& view, Vec2 centre, float radius, float pixelScale)
+{
+    using namespace geom;
+    const bool geometryMatches = staticCache_.valid &&
+        staticCache_.sizePixels.x == params.sizePixels.x &&
+        staticCache_.sizePixels.y == params.sizePixels.y &&
+        staticCache_.pitchDegrees == params.pitchDegrees &&
+        staticCache_.dpiScale == params.dpiScale;
+    const bool needLabels = params.labels && small_;
+    if (geometryMatches && (!needLabels || staticCache_.hasLabels)) { return; }
+
+    if (!geometryMatches)
+    {
+        staticCache_.segments.clear();
+        staticCache_.loops.clear();
+        staticCache_.labels.clear();
+        staticCache_.sizePixels = params.sizePixels;
+        staticCache_.pitchDegrees = params.pitchDegrees;
+        staticCache_.dpiScale = params.dpiScale;
+        staticCache_.hasLabels = false;
+
+        const auto addRangeRing = [&](float rangeRadius, bool dashed, const std::wstring& label)
+        {
+            constexpr int kSegments = 120;
+            loopColors_.clear();
+            loopColors_.reserve(kSegments);
+            for (int i = 0; i < kSegments; ++i)
+            {
+                loopColors_.push_back({0.85f, 0.95f, 1.0f, dashed && (i / 2) % 2 == 1 ? 0.0f : 0.28f});
+            }
+            loopWidths_.assign(kSegments, 2.0f);
+            cacheSegments_.clear();
+            BuildLoopGeometryData(rangeRadius, loopColors_, loopWidths_, 0.5f, view, centre, radius, pixelScale,
+                cacheLoop_, cacheSegments_);
+            for (const DynSegment& seg : cacheSegments_)
+            {
+                if (seg.color.a <= 0.0f) { continue; }
+                StaticSegment cached;
+                cached.geo = CreateQuadGeometry(seg.quad);
+                if (!cached.geo) { continue; }
+                cached.color = seg.color;
+                cached.depth = seg.depth;
+                staticCache_.segments.push_back(std::move(cached));
+            }
+            StaticLoop cachedLoop;
+            cachedLoop.shadowGeo = CreateLoopGeometry(cacheLoop_.outerShadow, cacheLoop_.innerShadow, cacheLoop_.alpha,
+                true, 0.22f, cachedLoop.shadowAlpha);
+            cachedLoop.edgeGeo = CreateLoopGeometry(cacheLoop_.outer, cacheLoop_.inner, cacheLoop_.alpha,
+                false, 0.5f, cachedLoop.edgeAlpha);
+            staticCache_.loops.push_back(std::move(cachedLoop));
+
+            StaticRangeLabel lbl;
+            lbl.at = centre + Project(RingPoint(145.0f) * rangeRadius, view).screen * radius;
+            staticCache_.labels.push_back(std::move(lbl));
+            (void)label;
+        };
+
+        for (const float meters : {5.0f, 15.0f, 30.0f})
+        {
+            const float rangeRadius = DistanceToRadius(meters, kMaxRangeRadius);
+            if (rangeRadius < kMaxRangeRadius - 0.15f)
+            {
+                addRangeRing(rangeRadius, false, std::to_wstring(static_cast<int>(meters)) + L"m");
+            }
+        }
+        addRangeRing(kMaxRangeRadius, true,
+            std::to_wstring(static_cast<int>(RadiusToDistance(kMaxRangeRadius) / 5.0f) * 5) + L"m+");
+        staticCache_.valid = true;
+    }
+
+    if (needLabels && !staticCache_.hasLabels)
+    {
+        std::vector<std::wstring> texts;
+        for (const float meters : {5.0f, 15.0f, 30.0f})
+        {
+            const float rangeRadius = DistanceToRadius(meters, kMaxRangeRadius);
+            if (rangeRadius < kMaxRangeRadius - 0.15f) { texts.push_back(std::to_wstring(static_cast<int>(meters)) + L"m"); }
+        }
+        texts.push_back(std::to_wstring(static_cast<int>(RadiusToDistance(kMaxRangeRadius) / 5.0f) * 5) + L"m+");
+        for (size_t i = 0; i < staticCache_.labels.size() && i < texts.size(); ++i)
+        {
+            staticCache_.labels[i].layout = MakeTextLayout(texts[i], small_.Get(), staticCache_.labels[i].size);
+        }
+        staticCache_.hasLabels = true;
+    }
 }
 
 void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
 {
+    if (!ok_ || !rt_ || !factory_ || !brush_) { return; }
     using namespace geom;
     const Vec2 size = params.sizePixels;
+    if (size.x <= 0.0 || size.y <= 0.0) { return; }
     const Vec2 centre = size * 0.5;
     // Slate units are 96-DPI pixels; the widget caps its scale at 1 on tall viewports.
     const float dpi = std::max(0.5f, params.dpiScale);
@@ -315,73 +482,21 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
     if (fontScale_ != pixelScale && dwrite_)
     {
         fontScale_ = pixelScale;
+        small_.Reset();
+        number_.Reset();
+        staticCache_.hasLabels = false;
         // Slate font sizes are points at 96 DPI: 11 pt and 13 pt bold.
-        dwrite_->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL, 11.0f * 96.0f / 72.0f * pixelScale, L"", &small_);
-        dwrite_->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL, 13.0f * 96.0f / 72.0f * pixelScale, L"", &number_);
+        if (FAILED(dwrite_->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL, 11.0f * 96.0f / 72.0f * pixelScale, L"", &small_)) ||
+            FAILED(dwrite_->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL, 13.0f * 96.0f / 72.0f * pixelScale, L"", &number_)))
+        {
+            small_.Reset();
+            number_.Reset();
+        }
     }
 
-    // ---- Centre ring and range rings: closed loops on the ground plane, cut into depth-sorted segments.
-    // Direct2D has no per-vertex alpha, so the widget's feathered strips become: one anti-aliased shadow
-    // shape per loop (under everything), aliased segment quads sharing exact edges (no seams), and one
-    // anti-aliased edge stroke per loop on top that smooths the aliased edges.
-    struct Segment { Vec2 quad[4]; Rgba color; float depth; };
-    struct Loop { std::vector<Vec2> outer, inner, outerShadow, innerShadow; std::vector<float> alpha; };
-    std::vector<Segment> segments;
-    std::vector<Loop> loops;
-    const auto addLoop = [&](float loopRadius, const std::vector<Rgba>& colors, const std::vector<float>& widths, float farAlpha)
-    {
-        const size_t count = colors.size();
-        std::vector<Vec2> points(count);
-        std::vector<float> halves(count), depths(count);
-        std::vector<Rgba> tints(count);
-        for (size_t i = 0; i < count; ++i)
-        {
-            const Projected p = Project(RingPoint(360.0f * i / count) * loopRadius, view);
-            const float farAmount = FarAmount(p.depth, view);
-            Rgba color = Desaturate(colors[i], Lerp(1.0f, 0.45f, farAmount));
-            color.a *= Lerp(1.0f, farAlpha, farAmount);
-            points[i] = toScreen(p);
-            halves[i] = 0.5f * widths[i] * std::min(p.scale, 1.5f) * pixelScale;
-            tints[i] = color;
-            depths[i] = p.depth;
-        }
-        Loop loop;
-        for (size_t i = 0; i < count; ++i)
-        {
-            const Vec2 tangent = points[(i + 1) % count] - points[(i + count - 1) % count];
-            const Vec2 normal = SafeNormal(Vec2{-tangent.y, tangent.x});
-            loop.outer.push_back(points[i] + normal * halves[i]);
-            loop.inner.push_back(points[i] - normal * halves[i]);
-            loop.outerShadow.push_back(points[i] + normal * (halves[i] + 5.5));
-            loop.innerShadow.push_back(points[i] - normal * (halves[i] + 5.5));
-        }
-        for (size_t i = 0; i < count; ++i)
-        {
-            const size_t next = (i + 1) % count;
-            const Rgba color = Lerp(tints[i], tints[next], 0.5f);
-            loop.alpha.push_back(color.a);
-            segments.push_back({{loop.outer[i], loop.outer[next], loop.inner[next], loop.inner[i]}, color, 0.5f * (depths[i] + depths[next])});
-        }
-        loops.push_back(std::move(loop));
-    };
-
-    std::vector<std::pair<Vec2, std::wstring>> rangeLabels;
-    const auto addRangeRing = [&](float rangeRadius, bool dashed, const std::wstring& label)
-    {
-        constexpr int kSegments = 120;
-        std::vector<Rgba> colors;
-        for (int i = 0; i < kSegments; ++i) { colors.push_back({0.85f, 0.95f, 1.0f, dashed && (i / 2) % 2 == 1 ? 0.0f : 0.28f}); }
-        addLoop(rangeRadius, colors, std::vector<float>(kSegments, 2.0f), 0.5f);
-        rangeLabels.push_back({toScreen(Project(RingPoint(145.0f) * rangeRadius, view)), label});
-    };
-    for (const float meters : {5.0f, 15.0f, 30.0f})
-    {
-        const float rangeRadius = DistanceToRadius(meters, kMaxRangeRadius);
-        if (rangeRadius < kMaxRangeRadius - 0.15f) { addRangeRing(rangeRadius, false, std::to_wstring(static_cast<int>(meters)) + L"m"); }
-    }
-    addRangeRing(kMaxRangeRadius, true, std::to_wstring(static_cast<int>(RadiusToDistance(kMaxRangeRadius) / 5.0f) * 5) + L"m+");
+    EnsureStaticCache(params, view, centre, radius, pixelScale);
 
     // The nearest sound lights the ring fully; sounds without a distance never count as nearest.
     int nearest = -1;
@@ -390,8 +505,10 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         if (marks[i].distM && (nearest < 0 || *marks[i].distM < *marks[nearest].distM)) { nearest = static_cast<int>(i); }
     }
     constexpr int kRingSegments = 160;
-    std::vector<Rgba> ringColors;
-    std::vector<float> ringWidths;
+    ringColors_.clear();
+    ringWidths_.clear();
+    ringColors_.reserve(kRingSegments);
+    ringWidths_.reserve(kRingSegments);
     for (int i = 0; i < kRingSegments; ++i)
     {
         const float bearing = 360.0f * i / kRingSegments;
@@ -404,23 +521,24 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
             const float weight = SmoothStep(0.0f, 1.0f, std::clamp(1.0f - delta / 40.0f, 0.0f, 1.0f)) * mark.alpha *
                 (static_cast<int>(s) == nearest ? 1.0f : 0.75f) * HorizontalShare(mark) * HorizontalShare(mark);
             if (weight <= 0.0f) { continue; }
-            const float threat = ThreatOf(mark);
-            color = Lerp(color, ColorOf(mark.cls), std::min(1.0f, weight * Lerp(1.0f, 1.8f, threat)));
+            const float threat = mark.pending ? 0.35f : ThreatOf(mark);
+            const Rgba markColor = mark.pending ? Rgba{0.85f, 0.95f, 1.0f, 1.0f} : ColorOf(mark.cls);
+            color = Lerp(color, markColor, std::min(1.0f, weight * Lerp(1.0f, 1.8f, threat)));
             bulge = std::max(bulge, weight * LevelOf(mark) * (0.4f + 0.6f * PulseOf(mark)) * Lerp(0.6f, 1.3f, threat));
         }
-        ringColors.push_back(color);
-        ringWidths.push_back(kRingThickness * (1.0f + kLevelBulge * bulge));
+        ringColors_.push_back(color);
+        ringWidths_.push_back(kRingThickness * (1.0f + kLevelBulge * bulge));
     }
-    addLoop(1.0f, ringColors, ringWidths, 0.4f);
+    dynSegments_.clear();
+    BuildLoopGeometryData(1.0f, ringColors_, ringWidths_, 0.4f, view, centre, radius, pixelScale, dynLoop_, dynSegments_);
 
-    // ---- Pointers: a shaded tetrahedron per marked sound with a distance, standing between the range rings.
-    struct Face { Vec2 tri[3]; Rgba color; float depth; };
-    std::vector<Face> faces;
+    // ---- Pointers: a shaded tetrahedron per marked non-pending sound with a distance, standing between the range rings.
+    faces_.clear();
     const Vec3 cameraAt = CameraPosition(view);
     const Vec3 light = Normalized(Vec3{-0.3, 0.35, 1.0});
     for (const Mark& mark : marks)
     {
-        if (!mark.marker || !mark.distM) { continue; }
+        if (!mark.marker || mark.pending || !mark.distM) { continue; }
         const float horizontal = HorizontalMeters(mark);
         const Vec3 aim = PointerDirection(mark.az, horizontal, mark.elevM.value_or(0.0f));
         const float threat = ThreatOf(mark);
@@ -446,34 +564,74 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
             const float shade = 0.35f + 0.65f * static_cast<float>(std::max(0.0, Dot(normal, light)));
             Rgba lit = Lerp(Rgba{0, 0, 0, 1}, color, shade);
             lit.a = mark.alpha * Lerp(1.0f, 0.45f, FarAmount(depth, view));
-            faces.push_back({{toScreen(pa), toScreen(pb), toScreen(pc)}, lit, depth});
+            faces_.push_back({{toScreen(pa), toScreen(pb), toScreen(pc)}, lit, depth});
         }
     }
 
     // Painter's order, far first: the near half of the ring covers pointers behind the listener.
-    struct Item { float depth; int segment; int face; };
-    std::vector<Item> items;
-    for (size_t i = 0; i < segments.size(); ++i) { items.push_back({segments[i].depth, static_cast<int>(i), -1}); }
-    for (size_t i = 0; i < faces.size(); ++i) { items.push_back({faces[i].depth, -1, static_cast<int>(i)}); }
-    std::stable_sort(items.begin(), items.end(), [](const Item& l, const Item& r) { return l.depth > r.depth; });
-    for (const Loop& loop : loops) { LoopShape(loop.outerShadow, loop.innerShadow, loop.alpha, true, 0.22f, 0.0f); } // soft shadow
-    for (const Item& item : items)
+    items_.clear();
+    items_.reserve(staticCache_.segments.size() + dynSegments_.size() + faces_.size());
+    for (size_t i = 0; i < staticCache_.segments.size(); ++i)
     {
-        if (item.segment >= 0)
+        items_.push_back({staticCache_.segments[i].depth, SortItem::Kind::StaticSegment, static_cast<int>(i)});
+    }
+    for (size_t i = 0; i < dynSegments_.size(); ++i)
+    {
+        items_.push_back({dynSegments_[i].depth, SortItem::Kind::DynSegment, static_cast<int>(i)});
+    }
+    for (size_t i = 0; i < faces_.size(); ++i)
+    {
+        items_.push_back({faces_[i].depth, SortItem::Kind::Face, static_cast<int>(i)});
+    }
+    std::stable_sort(items_.begin(), items_.end(), [](const SortItem& l, const SortItem& r) { return l.depth > r.depth; });
+
+    float dynShadowAlpha = 0.0f, dynEdgeAlpha = 0.0f;
+    ComPtr<ID2D1PathGeometry> dynShadowGeo = CreateLoopGeometry(dynLoop_.outerShadow, dynLoop_.innerShadow,
+        dynLoop_.alpha, true, 0.22f, dynShadowAlpha);
+    ComPtr<ID2D1PathGeometry> dynEdgeGeo = CreateLoopGeometry(dynLoop_.outer, dynLoop_.inner,
+        dynLoop_.alpha, false, 0.5f, dynEdgeAlpha);
+
+    for (const StaticLoop& loop : staticCache_.loops) { DrawLoopGeometry(loop.shadowGeo.Get(), true, loop.shadowAlpha, 0.0f); }
+    DrawLoopGeometry(dynShadowGeo.Get(), true, dynShadowAlpha, 0.0f);
+
+    bool aliased = false;
+    for (const SortItem& item : items_)
+    {
+        if (item.kind != SortItem::Kind::Face)
         {
-            const Segment& s = segments[item.segment];
-            rt_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
-            Polygon({s.quad[0], s.quad[1], s.quad[2], s.quad[3]}, s.color);
-            rt_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            if (!aliased)
+            {
+                rt_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+                aliased = true;
+            }
+            if (item.kind == SortItem::Kind::StaticSegment)
+            {
+                const StaticSegment& s = staticCache_.segments[static_cast<size_t>(item.index)];
+                brush_->SetColor(D2D1::ColorF(s.color.r, s.color.g, s.color.b, s.color.a));
+                rt_->FillGeometry(s.geo.Get(), brush_.Get());
+            }
+            else
+            {
+                const DynSegment& s = dynSegments_[static_cast<size_t>(item.index)];
+                FillQuad(s.quad, s.color);
+            }
             continue;
         }
-        const Face& f = faces[item.face];
+        if (aliased)
+        {
+            rt_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            aliased = false;
+        }
+        const Face& f = faces_[static_cast<size_t>(item.index)];
         const Vec2 mid = (f.tri[0] + f.tri[1] + f.tri[2]) * (1.0 / 3.0);
         const auto grow = [&](Vec2 v) { return v + SafeNormal(v - mid) * 1.2; };
         Triangle(grow(f.tri[0]), grow(f.tri[1]), grow(f.tri[2]), Rgba{0, 0, 0, 0.6f * f.color.a});
         Triangle(f.tri[0], f.tri[1], f.tri[2], f.color);
     }
-    for (const Loop& loop : loops) { LoopShape(loop.outer, loop.inner, loop.alpha, false, 0.5f, 1.5f); } // crisp edges
+    if (aliased) { rt_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE); }
+
+    for (const StaticLoop& loop : staticCache_.loops) { DrawLoopGeometry(loop.edgeGeo.Get(), false, loop.edgeAlpha, 1.5f); }
+    DrawLoopGeometry(dynEdgeGeo.Get(), false, dynEdgeAlpha, 1.5f);
 
     // ---- Markers: distance is position (near = just outside the ring, far = the edge ellipse).
     const Vec2 halfExtent = size * (0.5 * kEdgeEllipseScale);
@@ -483,12 +641,38 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         return Lerp(centre + EdgePoint(bearing, halfExtent), inner, closeness);
     };
     const Vec2 pillPad{4.0 * pixelScale, 1.0 * pixelScale};
-    struct Marker { const Mark* mark; float pixels; Rgba color; float closeness; std::wstring name, distance; };
-    std::vector<Marker> markers;
-    std::vector<MarkerLayout> layout;
+
+    // Subtle neutral onset pulse for pending (unclassified direction-first) tracks, without icon or label.
     for (const Mark& mark : marks)
     {
-        if (!mark.marker) { continue; }
+        if (!mark.pending || mark.onsetAge >= kOnsetWaveSeconds) { continue; }
+        const float t = mark.onsetAge / kOnsetWaveSeconds;
+        const float travel = 1.0f - (1.0f - t) * (1.0f - t);
+        arcScratch_.clear();
+        for (int step = 0; step <= 8; ++step)
+        {
+            const float bearing = mark.az + Lerp(-10.0f, 10.0f, step / 8.0f);
+            arcScratch_.push_back(Lerp(markerAnchor(bearing, 0.35f), toScreen(Project(RingPoint(bearing), view)), travel));
+        }
+        const Rgba pulse{0.85f, 0.95f, 1.0f, mark.alpha * 0.55f * (1.0f - t) * std::min(1.0f, t * 8.0f)};
+        Polyline(arcScratch_, Lerp(5.0f, 2.0f, t) * pixelScale, pulse);
+    }
+
+    struct Marker
+    {
+        const Mark* mark;
+        float pixels;
+        Rgba color;
+        float closeness;
+        std::wstring name, distance;
+        Vec2 nameSize{}, distanceSize{};
+        ComPtr<IDWriteTextLayout> nameLayout, distanceLayout;
+    };
+    std::vector<Marker> markers;
+    layoutScratch_.clear();
+    for (const Mark& mark : marks)
+    {
+        if (!mark.marker || mark.pending) { continue; }
         // No distance: halfway between the near circle and the edge ellipse.
         const float closeness = mark.distM ? Nearness(*mark.distM, kFarDistanceMeters) : 0.5f;
         const float threat = ThreatOf(mark);
@@ -508,20 +692,21 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         Marker marker{&mark, pixels, color, closeness, DisplayName(mark.cls), distance};
         if (params.labels && small_ && number_)
         {
-            const Vec2 nameSize = MeasureText(marker.name, small_.Get());
-            const Vec2 distanceSize = MeasureText(marker.distance, number_.Get());
-            item.labelSize = Vec2{std::max(nameSize.x, distanceSize.x), nameSize.y + distanceSize.y} + pillPad * 2.0;
+            marker.nameLayout = MakeTextLayout(marker.name, small_.Get(), marker.nameSize);
+            marker.distanceLayout = MakeTextLayout(marker.distance, number_.Get(), marker.distanceSize);
+            item.labelSize = Vec2{std::max(marker.nameSize.x, marker.distanceSize.x),
+                marker.nameSize.y + marker.distanceSize.y} + pillPad * 2.0;
         }
-        markers.push_back(marker);
-        layout.push_back(item);
+        markers.push_back(std::move(marker));
+        layoutScratch_.push_back(item);
     }
-    LayoutMarkers(layout);
+    LayoutMarkers(layoutScratch_);
 
     for (size_t i = 0; i < markers.size(); ++i)
     {
         const Marker& marker = markers[i];
         const Mark& mark = *marker.mark;
-        const MarkerLayout& item = layout[i];
+        const MarkerLayout& item = layoutScratch_[i];
         const Vec2 pos = item.iconPos;
         const float p = marker.pixels;
         const float a = marker.color.a;
@@ -531,15 +716,15 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         {
             const float t = mark.onsetAge / kOnsetWaveSeconds;
             const float travel = 1.0f - (1.0f - t) * (1.0f - t);
-            std::vector<Vec2> arc;
+            arcScratch_.clear();
             for (int step = 0; step <= 8; ++step)
             {
                 const float bearing = mark.az + Lerp(-12.0f, 12.0f, step / 8.0f);
-                arc.push_back(Lerp(markerAnchor(bearing, marker.closeness), toScreen(Project(RingPoint(bearing), view)), travel));
+                arcScratch_.push_back(Lerp(markerAnchor(bearing, marker.closeness), toScreen(Project(RingPoint(bearing), view)), travel));
             }
             const Rgba wave = WithAlpha(marker.color, a * (1.0f - t) * std::min(1.0f, t * 8.0f));
-            Polyline(arc, Lerp(7.0f, 3.0f, t) * pixelScale + 2.0f, Rgba{0, 0, 0, 0.4f * wave.a});
-            Polyline(arc, Lerp(7.0f, 3.0f, t) * pixelScale, wave);
+            Polyline(arcScratch_, Lerp(7.0f, 3.0f, t) * pixelScale + 2.0f, Rgba{0, 0, 0, 0.4f * wave.a});
+            Polyline(arcScratch_, Lerp(7.0f, 3.0f, t) * pixelScale, wave);
         }
         if (Length(pos - item.anchor) > 3.0)
         {
@@ -575,26 +760,26 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
             for (const float r : {0.25f, 0.45f, 0.65f}) { Arc(origin, r * p, -0.8f, 0.8f, 0.09f * p, glyph); }
         }
 
-        if (params.labels && small_ && number_)
+        if (params.labels && marker.nameLayout && marker.distanceLayout)
         {
             const float textAlpha = SmoothStep(0.45f, 0.85f, mark.alpha);
             const Vec2 topLeft = item.labelTopLeft;
             Rect(topLeft, topLeft + item.labelSize, Rgba{0.02f, 0.03f, 0.05f, 0.7f * textAlpha});
-            const Vec2 nameSize = MeasureText(marker.name, small_.Get());
-            const Vec2 distanceSize = MeasureText(marker.distance, number_.Get());
             const double middleX = topLeft.x + 0.5 * item.labelSize.x;
-            Text(Vec2{middleX - 0.5 * nameSize.x, topLeft.y + pillPad.y}, marker.name, small_.Get(), 0.85f * textAlpha);
-            Text(Vec2{middleX - 0.5 * distanceSize.x, topLeft.y + pillPad.y + nameSize.y}, marker.distance, number_.Get(), textAlpha);
+            DrawTextLayout(Vec2{middleX - 0.5 * marker.nameSize.x, topLeft.y + pillPad.y},
+                marker.nameLayout.Get(), 0.85f * textAlpha);
+            DrawTextLayout(Vec2{middleX - 0.5 * marker.distanceSize.x, topLeft.y + pillPad.y + marker.nameSize.y},
+                marker.distanceLayout.Get(), textAlpha);
         }
     }
-    if (params.labels && small_)
+    if (params.labels && staticCache_.hasLabels)
     {
-        for (const auto& [at, label] : rangeLabels)
+        for (const StaticRangeLabel& rl : staticCache_.labels)
         {
-            const Vec2 textSize = MeasureText(label, small_.Get());
-            const Vec2 topLeft = at + Vec2{-0.5 * textSize.x, 3.0};
-            Rect(topLeft - pillPad, topLeft + textSize + pillPad, Rgba{0.02f, 0.03f, 0.05f, 0.45f});
-            Text(topLeft, label, small_.Get(), 0.9f);
+            if (!rl.layout) { continue; }
+            const Vec2 topLeft = rl.at + Vec2{-0.5 * rl.size.x, 3.0};
+            Rect(topLeft - pillPad, topLeft + rl.size + pillPad, Rgba{0.02f, 0.03f, 0.05f, 0.45f});
+            DrawTextLayout(topLeft, rl.layout.Get(), 0.9f);
         }
     }
 }

@@ -223,7 +223,7 @@ void ASoundTestEmitter::TickWalk(float DeltaSeconds)
 
 	if (Movement == ESoundTestMovement::Follow)
 	{
-		if (!FollowTarget)
+		if (!IsValid(FollowTarget))
 		{
 			return;
 		}

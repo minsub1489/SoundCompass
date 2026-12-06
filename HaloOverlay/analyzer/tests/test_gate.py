@@ -57,3 +57,13 @@ def test_class_gate():
     assert not gate.passes("Gunshot", 0.4)
     assert gate.passes("Door", 0.31)
     assert not gate.passes("Door", 0.29)
+
+
+def test_hann_band_db_suppresses_tonal_leakage():
+    from halo_analyzer.gate import band_db
+
+    # Non-integer-cycle 440 Hz tone in 0.1 s hop: Hann window keeps high bands (>4 kHz) far below the 440 Hz band.
+    t = np.arange(int(0.1 * SR)) / SR
+    tone = 0.5 * np.sin(2 * np.pi * 443.0 * t).astype(np.float32)
+    db = band_db(tone, SR, 24)
+    assert db.max() - db[-1] > 50.0

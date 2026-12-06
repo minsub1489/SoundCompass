@@ -67,6 +67,33 @@ static void empty_events_ok()
     CHECK(m && m->events.empty() && m->mode == "surround");
 }
 
+static void invalid_numbers_and_bounds_rejected()
+{
+    CHECK(!ParseMessage(R"({"v":4294967297,"src":"model","mode":"stereo","t":0,"events":[]})"));
+    const auto m = ParseMessage(R"({"v":1,"src":"model","mode":"stereo","t":0,"events":[
+        {"id":4294967297,"cls":"Gunshot","conf":1,"az":0,"fb":1,"level":0.5},
+        {"id":1,"cls":"Gunshot","conf":1,"az":1e40,"fb":1,"level":0.5},
+        {"id":2,"cls":"Gunshot","conf":1,"az":0,"fb":1,"dist_m":-2.0,"level":0.5},
+        {"id":3,"cls":"Gunshot","conf":1,"az":0,"fb":1,"dist_m":1e40,"level":0.5},
+        {"id":4,"cls":"Gunshot","conf":1,"az":0,"fb":1,"dist_m":0.0,"level":0.5}
+    ]})");
+    CHECK(m && m->events.size() == 1 && m->events[0].id == 4);
+}
+
+static void pending_field_optional_bool()
+{
+    const auto m = ParseMessage(R"({"v":1,"src":"model","mode":"stereo","t":0,"events":[
+        {"id":1,"cls":"Other","conf":0,"az":15,"fb":0,"level":0.4,"pending":true},
+        {"id":2,"cls":"Door","conf":0.9,"az":45,"fb":1,"level":0.5,"pending":false},
+        {"id":3,"cls":"Voice","conf":0.8,"az":-30,"fb":1,"level":0.5},
+        {"id":4,"cls":"Alarm","conf":0.9,"az":0,"fb":1,"level":0.5,"pending":"yes"},
+        {"id":5,"cls":"Alarm","conf":0.9,"az":0,"fb":1,"level":0.5,"pending":1}
+    ]})");
+    CHECK(m && m->events.size() == 3);
+    if (!m || m->events.size() != 3) { return; }
+    CHECK(m->events[0].pending && !m->events[1].pending && !m->events[2].pending);
+}
+
 int main()
 {
     RUN(parses_full_event);
@@ -74,5 +101,7 @@ int main()
     RUN(malformed_is_ignored);
     RUN(unknown_class_dropped);
     RUN(empty_events_ok);
+    RUN(invalid_numbers_and_bounds_rejected);
+    RUN(pending_field_optional_bool);
     return g_failures;
 }

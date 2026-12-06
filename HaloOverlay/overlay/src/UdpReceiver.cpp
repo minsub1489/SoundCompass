@@ -33,12 +33,19 @@ UdpReceiver::~UdpReceiver()
 
 std::vector<std::string> UdpReceiver::Drain()
 {
+    constexpr size_t kMaxDatagramsPerDrain = 256;
     std::vector<std::string> out;
     if (!Ok()) { return out; }
     WSAResetEvent(event_);
     static thread_local char buffer[65536];
     for (;;)
     {
+        if (out.size() >= kMaxDatagramsPerDrain)
+        {
+            // Keep the event signalled so remaining queued datagrams are drained on the next iteration.
+            WSASetEvent(event_);
+            break;
+        }
         const int n = ::recv(socket_, buffer, sizeof(buffer), 0);
         if (n > 0) { out.emplace_back(buffer, static_cast<size_t>(n)); continue; }
         // WSAEMSGSIZE: an oversize datagram was truncated; drop it and keep reading.

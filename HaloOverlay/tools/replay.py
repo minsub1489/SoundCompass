@@ -10,6 +10,8 @@ from pathlib import Path
 
 
 def replay(path: Path, ports: list[int], speed: float = 1.0) -> None:
+    if speed <= 0:
+        raise ValueError(f"speed must be > 0, got {speed}")
     rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
     rows = [r for r in rows if "msg" in r]
     if not rows:

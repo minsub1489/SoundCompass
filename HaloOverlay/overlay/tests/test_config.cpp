@@ -1,5 +1,6 @@
 #include "Check.h"
 #include "Config.h"
+#include "OverlayWindow.h"
 
 #include <fstream>
 
@@ -19,6 +20,7 @@ static void missing_file_defaults()
     CHECK(c.monitor == 0);
     CHECK(c.viewPitchDegrees == 30.0f);
     CHECK(c.src == "model");
+    CHECK(c.maxMarkers == 4);
     CHECK(c.labelsHotkey == "Ctrl+Alt+L" && c.quitHotkey == "Ctrl+Alt+Q");
 }
 
@@ -62,6 +64,41 @@ static void hotkey_registration_reports_conflicts()
     UnregisterHotKey(nullptr, 101);
 }
 
+static void invalid_port_and_pitch_keep_defaults()
+{
+    const Config zeroPort = LoadConfig(Temp("halo_zero_port.json", R"({"port": 0, "view_pitch_degrees": -5.0})"));
+    CHECK(zeroPort.port == 47800);
+    CHECK(zeroPort.viewPitchDegrees == 30.0f);
+
+    const Config highPort = LoadConfig(Temp("halo_high_port.json", R"({"port": 70000, "view_pitch_degrees": 95.0})"));
+    CHECK(highPort.port == 47800);
+    CHECK(highPort.viewPitchDegrees == 30.0f);
+}
+
+static void multi_monitor_selection()
+{
+    MonitorSet set;
+    set.hasPrimary = true;
+    set.primary = RECT{0, 0, 1920, 1080};
+    set.others = {RECT{-1920, 0, 0, 1080}, RECT{1920, 0, 3840, 1080}};
+
+    const RECT r0 = PickMonitorRect(set, 0);
+    const RECT r1 = PickMonitorRect(set, 1);
+    const RECT r2 = PickMonitorRect(set, 2);
+    const RECT rBad = PickMonitorRect(set, 99);
+    CHECK(r0.left == 0 && r1.left == -1920 && r2.left == 1920 && rBad.left == 0);
+}
+
+static void max_markers_config_and_validation()
+{
+    const Config valid = LoadConfig(Temp("halo_max_markers_ok.json", R"({"max_markers": 6})"));
+    CHECK(valid.maxMarkers == 6);
+    const Config tooLow = LoadConfig(Temp("halo_max_markers_low.json", R"({"max_markers": 0})"));
+    CHECK(tooLow.maxMarkers == 4);
+    const Config tooHigh = LoadConfig(Temp("halo_max_markers_high.json", R"({"max_markers": 17})"));
+    CHECK(tooHigh.maxMarkers == 4);
+}
+
 int main()
 {
     RUN(missing_file_defaults);
@@ -70,5 +107,8 @@ int main()
     RUN(wrong_type_keeps_default);
     RUN(hotkey_parse);
     RUN(hotkey_registration_reports_conflicts);
+    RUN(invalid_port_and_pitch_keep_defaults);
+    RUN(multi_monitor_selection);
+    RUN(max_markers_config_and_validation);
     return g_failures;
 }

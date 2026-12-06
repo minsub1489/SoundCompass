@@ -38,3 +38,31 @@ def test_channel_change_resets():
         assert w.push(np.zeros((480, 8), np.float32), 48000) == []
     last = w.push(np.zeros((480, 8), np.float32), 48000)
     assert len(last) == 1 and last[0].shape == (48000, 8)
+
+
+def test_windower_validation_empty_and_large_block():
+    import pytest
+
+    with pytest.raises(ValueError):
+        Windower(0.0, 0.1)
+    with pytest.raises(ValueError):
+        Windower(1.0, 0.0)
+
+    w_small = Windower(1.0, 0.1)
+    w_large = Windower(1.0, 0.1)
+    rng = np.random.default_rng(7)
+    stream = rng.standard_normal((48000 * 3, 2)).astype(np.float32)
+
+    assert w_small.push(np.zeros((0, 2), np.float32), 48000) == []
+    assert w_small.push(np.zeros(0, np.float32), 48000) == []
+    assert w_small.format is None
+
+    small_out = []
+    for i in range(0, len(stream), 480):
+        small_out += w_small.push(stream[i:i + 480], 48000)
+        if i == 48000:
+            assert w_small.push(np.zeros((0, 2), np.float32), 48000) == []
+    large_out = w_large.push(stream, 48000)
+    assert len(small_out) == len(large_out) == 21
+    for a, b in zip(small_out, large_out):
+        assert np.array_equal(a, b)

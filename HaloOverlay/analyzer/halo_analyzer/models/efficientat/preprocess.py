@@ -28,6 +28,15 @@ class AugmentMelSTFT(nn.Module):
         self.fmax_aug_range = fmax_aug_range
 
         self.register_buffer("preemphasis_coefficient", torch.as_tensor([[[-.97, 1]]]), persistent=False)
+        mel_basis, _ = torchaudio.compliance.kaldi.get_mel_banks(
+            self.n_mels, self.n_fft, self.sr, self.fmin, self.fmax,
+            vtln_low=100.0, vtln_high=-500., vtln_warp_factor=1.0
+        )
+        self.register_buffer(
+            "_cached_mel_basis",
+            torch.nn.functional.pad(mel_basis, (0, 1), mode='constant', value=0),
+            persistent=False,
+        )
         if freqm == 0:
             self.freqm = torch.nn.Identity()
         else:
@@ -39,21 +48,20 @@ class AugmentMelSTFT(nn.Module):
 
     def forward(self, x):
         x = nn.functional.conv1d(x.unsqueeze(1), self.preemphasis_coefficient).squeeze(1)
-        x = torch.stft(x, self.n_fft, hop_length=self.hopsize, win_length=self.win_length,
-                       center=True, normalized=False, window=self.window, return_complex=False)
-        x = (x ** 2).sum(dim=-1)  # power mag
-        fmin = self.fmin + torch.randint(self.fmin_aug_range, (1,)).item()
-        fmax = self.fmax + self.fmax_aug_range // 2 - torch.randint(self.fmax_aug_range, (1,)).item()
-        # don't augment eval data
-        if not self.training:
-            fmin = self.fmin
-            fmax = self.fmax
+        spec = torch.stft(x, self.n_fft, hop_length=self.hopsize, win_length=self.win_length,
+                          center=True, normalized=False, window=self.window, return_complex=True)
+        x = spec.real ** 2 + spec.imag ** 2  # power mag
+        if self.training:
+            fmin = self.fmin + torch.randint(self.fmin_aug_range, (1,)).item()
+            fmax = self.fmax + self.fmax_aug_range // 2 - torch.randint(self.fmax_aug_range, (1,)).item()
+            mel_basis, _ = torchaudio.compliance.kaldi.get_mel_banks(self.n_mels, self.n_fft, self.sr,
+                                            fmin, fmax, vtln_low=100.0, vtln_high=-500., vtln_warp_factor=1.0)
+            mel_basis = torch.as_tensor(torch.nn.functional.pad(mel_basis, (0, 1), mode='constant', value=0),
+                                        device=x.device)
+        else:
+            mel_basis = self._cached_mel_basis
 
-        mel_basis, _ = torchaudio.compliance.kaldi.get_mel_banks(self.n_mels,  self.n_fft, self.sr,
-                                        fmin, fmax, vtln_low=100.0, vtln_high=-500., vtln_warp_factor=1.0)
-        mel_basis = torch.as_tensor(torch.nn.functional.pad(mel_basis, (0, 1), mode='constant', value=0),
-                                    device=x.device)
-        with torch.cuda.amp.autocast(enabled=False):
+        with torch.amp.autocast("cuda", enabled=False):
             melspec = torch.matmul(mel_basis, x)
 
         melspec = (melspec + 0.00001).log()

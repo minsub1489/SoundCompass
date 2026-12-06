@@ -83,8 +83,9 @@ USoundVisualizationSubsystem::USoundVisualizationSubsystem()
 {
     CategoryImportance = {
         {TEXT("Explosion"), 1.0f}, {TEXT("Gunshot"), 0.95f}, {TEXT("Alert"), 0.90f},
-        {TEXT("Footstep"), 0.75f}, {TEXT("Conversation"), 0.70f}, {TEXT("Door"), 0.55f},
-        {TEXT("Noise"), 0.35f}, {TEXT("Ambience"), 0.10f}
+        {TEXT("GlassBreak"), 0.80f}, {TEXT("Footstep"), 0.75f}, {TEXT("Conversation"), 0.70f},
+        {TEXT("Throw"), 0.60f}, {TEXT("Door"), 0.55f}, {TEXT("Noise"), 0.35f},
+        {TEXT("Ambience"), 0.10f}
     };
 }
 
@@ -423,11 +424,49 @@ TArray<FSoundCompassSourceFrame> USoundVisualizationSubsystem::GetSourceFrames(A
         // Selection uses the retained measurement, not the shrinking presentation weight.
         // Otherwise quiet one-shots would drop below the threshold before their fade ends.
         const float Envelope = Source.Presentation.HeldEnvelope;
+        const FVector WorldLocation = Source.Transform.GetLocation();
+        float Gain = 1.0f;
+        bool bOccluded = false;
+        float OcclusionGain = 1.0f;
+        float OcclusionLowPassHz = 20000.0f;
+        if (Source.bHasAttenuation)
+        {
+            const FSoundAttenuationSettings& Settings = *Source.Attenuation;
+            if (Settings.bAttenuate) { Gain = Settings.Evaluate(Source.Transform, Location, 1.0f); }
+            // Occlusion only attenuates gain, so skip the raycast if pre-occlusion level is already below threshold.
+            const float PreOcclusionDb = SoundCompassSignal::Decibels(FMath::Max(0.0f, Envelope * Gain));
+            if (PreOcclusionDb < SourceThresholdDb) { continue; }
+            if (Settings.bEnableOcclusion && Gain > UE_SMALL_NUMBER)
+            {
+                FCollisionQueryParams Query(SCENE_QUERY_STAT(SoundCompassOcclusion), Settings.bUseComplexCollisionForOcclusion);
+                if (Source.Owner.IsValid()) { Query.AddIgnoredActor(Source.Owner.Get()); }
+                if (const UAudioComponent* Audio = Source.Audio.Get())
+                {
+                    if (AActor* AudioOwner = Audio->GetOwner(); IsValid(AudioOwner) && AudioOwner != Source.Owner.Get())
+                    {
+                        Query.AddIgnoredActor(AudioOwner);
+                    }
+                }
+                if (Listener->GetPawn()) { Query.AddIgnoredActor(Listener->GetPawn()); }
+                bOccluded = GetWorld()->LineTraceTestByChannel(Location, WorldLocation,
+                    Settings.OcclusionTraceChannel, Query);
+                if (bOccluded)
+                {
+                    OcclusionGain = FMath::Clamp(Settings.OcclusionVolumeAttenuation, 0.0f, 1.0f);
+                    OcclusionLowPassHz = Settings.OcclusionLowPassFilterFrequency;
+                    Gain *= OcclusionGain;
+                }
+            }
+        }
+        const float EstimatedListenerLevel = FMath::Max(0.0f, Envelope * Gain);
+        const float EstimatedListenerDb = SoundCompassSignal::Decibels(EstimatedListenerLevel);
+        if (EstimatedListenerDb < SourceThresholdDb) { continue; }
+
         FSoundCompassSourceFrame Frame;
         Frame.SourceId = Source.Id;
         Frame.Category = Source.Category;
-        Frame.WorldLocation = Source.Transform.GetLocation();
-        const FVector Offset = Frame.WorldLocation - Location;
+        Frame.WorldLocation = WorldLocation;
+        const FVector Offset = WorldLocation - Location;
         const auto Bearing = SoundCompassSignal::CalculateBearing(
             FVector::DotProduct(Offset, HorizontalFront), FVector::DotProduct(Offset, HorizontalRight), Offset.Z);
         Frame.AzimuthDegrees = Bearing.Degrees;
@@ -440,28 +479,11 @@ TArray<FSoundCompassSourceFrame> USoundVisualizationSubsystem::GetSourceFrames(A
         {
             Frame.EnvelopeHistory.Add(Source.Presentation.Sample(Index));
         }
-        float Gain = 1.0f;
-        if (Source.bHasAttenuation)
-        {
-            const FSoundAttenuationSettings& Settings = *Source.Attenuation;
-            if (Settings.bAttenuate) { Gain = Settings.Evaluate(Source.Transform, Location, 1.0f); }
-            if (Settings.bEnableOcclusion && Gain > UE_SMALL_NUMBER)
-            {
-                FCollisionQueryParams Query(SCENE_QUERY_STAT(SoundCompassOcclusion), Settings.bUseComplexCollisionForOcclusion);
-                if (Source.Owner.IsValid()) { Query.AddIgnoredActor(Source.Owner.Get()); }
-                if (Listener->GetPawn()) { Query.AddIgnoredActor(Listener->GetPawn()); }
-                Frame.bOccluded = GetWorld()->LineTraceTestByChannel(Location, Frame.WorldLocation,
-                    Settings.OcclusionTraceChannel, Query);
-                if (Frame.bOccluded)
-                {
-                    Frame.OcclusionGain = FMath::Clamp(Settings.OcclusionVolumeAttenuation, 0.0f, 1.0f);
-                    Frame.OcclusionLowPassHz = Settings.OcclusionLowPassFilterFrequency;
-                    Gain *= Frame.OcclusionGain;
-                }
-            }
-        }
-        Frame.EstimatedListenerLevel = FMath::Max(0.0f, Envelope * Gain);
-        Frame.EstimatedListenerDb = SoundCompassSignal::Decibels(Frame.EstimatedListenerLevel);
+        Frame.bOccluded = bOccluded;
+        Frame.OcclusionGain = OcclusionGain;
+        Frame.OcclusionLowPassHz = OcclusionLowPassHz;
+        Frame.EstimatedListenerLevel = EstimatedListenerLevel;
+        Frame.EstimatedListenerDb = EstimatedListenerDb;
         const float* CategoryValue = CategoryImportance.Find(Source.Category);
         if (!CategoryValue) { CategoryValue = CategoryImportance.Find(SoundCompassCategory(Source.Category)); }
         Frame.BaseImportance = Source.ImportanceOverride >= 0.0f ?
@@ -472,7 +494,7 @@ TArray<FSoundCompassSourceFrame> USoundVisualizationSubsystem::GetSourceFrames(A
         Frame.ImportanceScore = SoundCompassImportance::Score(Frame.BaseImportance,
             Frame.DistanceMeters, Frame.EstimatedListenerDb, Weights);
         Frame.bPlaying = Source.bPlaying;
-        if (Frame.EstimatedListenerDb >= SourceThresholdDb) { Frames.Add(Frame); }
+        Frames.Add(Frame);
     }
     Frames.Sort([](const FSoundCompassSourceFrame& A, const FSoundCompassSourceFrame& B)
     {

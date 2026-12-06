@@ -247,3 +247,147 @@ def test_class_map_renames_model_labels():
     spatial.predict = lambda audio, sr: [{"class": "Hiss", "azimuth": -60.0, "distance": None}]
     _, events = feed(analyzer, silence(2) + [burst(2)])[-1]
     assert [(e.cls, e.az) for e in events] == [("Throwable", -60.0)]
+
+
+def test_stereo_multi_event_and_level_distance():
+    """With gcc_phat returning distance=None and fallback reuse in _directions, stereo emits multiple events + LevelDistance."""
+    classifier = load_adapter("fake_head_classifier", FAKE, "cpu")
+    gcc = load_adapter("gcc_phat", FAKE, "cpu")
+    cfg = AnalyzerConfig(default_threshold=0.5, max_events=3, reference_db={"Door": -10.0, "Voice": -10.0})
+    analyzer = Analyzer(classifier, gcc, "gcc_phat", cfg)
+    sig = noise(0.2, seed=4)
+    win = np.zeros((SR, 2), np.float32)
+    win[-len(sig):, 0] = sig * 0.1
+    win[-len(sig):, 1] = sig * 0.9
+    _, events = feed(analyzer, silence(2) + [win])[-1]
+    assert sorted(e.cls for e in events) == ["Door", "Voice"]
+    assert all(e.dist_src == "level" and e.dist_bin is not None and e.dist_m is None for e in events)
+    assert all(e.az > 30.0 for e in events)
+
+
+def test_stereo_direction_uses_onset_slice_not_stale_window():
+    """A loud older sound on the left must not hijack gcc_phat direction for a new sound on the right."""
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+    gcc = load_adapter("gcc_phat", FAKE, "cpu")
+    analyzer = Analyzer(classifier, gcc, "gcc_phat", AnalyzerConfig())
+    old_left = noise(0.7, seed=10)
+    new_right = noise(0.2, seed=11)
+    win = np.zeros((SR, 2), np.float32)
+    win[:len(old_left), 0] = old_left * 0.9
+    win[:len(old_left), 1] = old_left * 0.05
+    win[-len(new_right):, 0] = new_right * 0.05
+    win[-len(new_right):, 1] = new_right * 0.9
+    _, events = feed(analyzer, silence(2) + [win])[-1]
+    assert len(events) == 1 and events[0].az > 30.0
+
+
+def test_surround_batched_and_isolated_peak_db():
+    """Surround uses predict_batch when multiple peaks exist and isolates LevelDistance loudness per steered peak."""
+    class BatchClassifier:
+        def __init__(self):
+            self.batch_calls = 0
+
+        def predict_batch(self, audios, sr):
+            self.batch_calls += 1
+            out = []
+            for a in audios:
+                spectrum = np.abs(np.fft.rfft(a[:, 0])) ** 2
+                tonal = spectrum.max() / (spectrum.sum() + 1e-12) > 0.05
+                out.append({"class": None, "scores": {"Alarm": 0.9 if tonal else 0.1, "Door": 0.1 if tonal else 0.9}})
+            return out
+
+        def predict(self, audio, sr):
+            return self.predict_batch([audio], sr)[0]
+
+    clf = BatchClassifier()
+    cfg = AnalyzerConfig(default_threshold=0.5, reference_db={"Door": -10.0, "Alarm": -10.0})
+    analyzer = Analyzer(clf, None, None, cfg)
+    loud_noise = np.zeros(SR, np.float32)
+    loud_noise[-int(0.2 * SR):] = noise(0.2, seed=3, band=(100, 1000)) * 1.5
+    quiet_tone = np.zeros(SR, np.float32)
+    quiet_tone[-int(0.2 * SR):] = 0.16 * np.sin(2 * np.pi * 6000.0 * np.arange(int(0.2 * SR)) / SR)
+    window = pan_71(loud_noise, 60.0, LAYOUT_71) + pan_71(quiet_tone, -120.0, LAYOUT_71)
+    _, events = feed(analyzer, silence(8) + [window])[-1]
+    assert clf.batch_calls >= 1
+    by_cls = {e.cls: e for e in events}
+    assert set(by_cls) == {"Door", "Alarm"}
+    assert by_cls["Door"].dist_bin == "near"
+    assert by_cls["Alarm"].dist_bin == "mid"
+
+
+def test_level_distance_continuous_update_after_min_obs():
+    """Active tracks with dist_bin=None populate dist_bin as soon as min_obs=3 is reached."""
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+    analyzer = Analyzer(classifier, None, None, AnalyzerConfig(tracker_grace_hops=0))
+    mono_low = np.zeros(SR, np.float32)
+    mono_low[-int(0.2 * SR):] = noise(0.2, seed=1, band=(200, 800))
+    b1 = pan_71(mono_low, 30.0, LAYOUT_71)
+    # Track 1 (obs 1) -> expires after silence
+    _, ev1 = feed(analyzer, silence(8) + [b1])[-1]
+    assert len(ev1) == 1 and ev1[0].dist_bin is None
+    for k in range(3):
+        analyzer.process(np.zeros((SR, 8), np.float32), SR, 0.4 + 0.1 * k)
+    # Track 2 at 30 deg (obs 2) -> initially None
+    _, ev2 = analyzer.process(b1, SR, 0.8)
+    assert len(ev2) == 1 and ev2[0].dist_bin is None
+    tid2 = ev2[0].id
+    # Track 2 continues while a second non-overlapping-band Door burst appears at -120 deg (obs 3): both get dist_bin!
+    mono_high = np.zeros(SR, np.float32)
+    mono_high[-int(0.2 * SR):] = noise(0.2, seed=2, band=(4000, 9000))
+    b2 = b1 + pan_71(mono_high, -120.0, LAYOUT_71)
+    _, ev3 = analyzer.process(b2, SR, 0.9)
+    by_id = {e.id: e for e in ev3}
+    assert tid2 in by_id and by_id[tid2].dist_bin is not None
+
+
+def test_emit_pending_during_class_delay():
+    analyzer, classifier, _ = make(spatial=False, class_delay_s=0.2, emit_pending=True)
+    loud = burst(8, 60.0)
+    _, ev0 = feed(analyzer, silence(8) + [loud])[-1]
+    assert len(ev0) == 1 and ev0[0].pending and ev0[0].cls == "Other" and ev0[0].conf == 0.0
+    assert abs(ev0[0].az - 60.0) <= 10.0 and classifier.calls == 0
+    steady = np.repeat(loud[-4800:], 10, axis=0)
+    _, ev1 = analyzer.process(steady, SR, 0.4)
+    assert len(ev1) == 1 and ev1[0].pending and classifier.calls == 0
+    _, ev2 = analyzer.process(steady, SR, 0.5)
+    assert len(ev2) == 1 and not ev2[0].pending and ev2[0].cls == "Door" and classifier.calls == 1
+
+
+def test_secondary_onset_reanchors_without_pushing_new_from():
+    import pytest
+
+    analyzer, _, _ = make(spatial=False, class_delay_s=0.2)
+    feed(analyzer, silence(8) + [burst(8, 40.0)])
+    assert analyzer.onset_t == pytest.approx(0.3) and analyzer.new_from == pytest.approx(0.5)
+    louder = burst(8, 40.0, seed=1) * 8.0
+    analyzer.process(louder, SR, 0.4)
+    assert analyzer.onset_t == pytest.approx(0.4) and analyzer.new_from == pytest.approx(0.5)
+    _, events = analyzer.process(louder, SR, 0.5)
+    assert len(events) == 1 and events[0].cls == "Door"
+
+
+def test_stereo_subband_multisource_separation():
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+    gcc = load_adapter("gcc_phat", FAKE, "cpu")
+
+    def by_freq(audio, sr):
+        sp = np.abs(np.fft.rfft(audio[:, 0])) ** 2
+        f = np.fft.rfftfreq(len(audio), 1.0 / sr)
+        low_e = sp[(f >= 200) & (f < 1000)].sum()
+        high_e = sp[(f >= 2000) & (f < 5000)].sum()
+        return {"class": None, "scores": {"Door": 0.9 if low_e > high_e else 0.1,
+                                          "Alarm": 0.9 if high_e > low_e else 0.1}}
+
+    classifier.predict = by_freq
+    analyzer = Analyzer(classifier, gcc, "gcc_phat", AnalyzerConfig(default_threshold=0.5))
+    n = int(0.2 * SR)
+    t = np.arange(n) / SR
+    low = np.sin(2 * np.pi * 450.0 * t).astype(np.float32) * 0.5
+    high = np.sin(2 * np.pi * 3200.0 * t).astype(np.float32) * 0.5
+    win = np.zeros((SR, 2), np.float32)
+    win[-n:, 0] = low * 0.9 + high * 0.05
+    win[-n:, 1] = low * 0.05 + high * 0.9
+    _, events = feed(analyzer, silence(2) + [win])[-1]
+    got = {e.cls: e.az for e in events}
+    assert set(got) == {"Door", "Alarm"}
+    assert got["Door"] < -20.0 and got["Alarm"] > 20.0

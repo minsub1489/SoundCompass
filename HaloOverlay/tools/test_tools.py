@@ -67,6 +67,13 @@ class ToolsTest(unittest.TestCase):
         line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
         self.assertEqual(line["raw"], "{")
 
+    def test_replay_rejects_non_positive_speed(self):
+        path = self.dir / "empty.jsonl"
+        path.write_text("", encoding="utf-8")
+        for bad in (0.0, -1.0):
+            with self.assertRaises(ValueError):
+                replay.replay(path, [47854], speed=bad)
+
 
 if __name__ == "__main__":
     unittest.main()
