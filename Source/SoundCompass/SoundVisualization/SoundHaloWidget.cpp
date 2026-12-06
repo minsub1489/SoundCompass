@@ -250,49 +250,75 @@ void USoundHaloWidget::NativeConstruct()
 {
     Super::NativeConstruct();
     SetVisibility(ESlateVisibility::HitTestInvisible);
+    Frames.Reset();
+    OnsetAges.Reset();
+    Tracks.Reset();
+    UpdateAccumulator = 1.0f / 30.0f;
+}
+
+void USoundHaloWidget::NativeDestruct()
+{
+    Frames.Reset();
+    OnsetAges.Reset();
+    Tracks.Reset();
+    UpdateAccumulator = 1.0f / 30.0f;
+    Super::NativeDestruct();
 }
 
 void USoundHaloWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
-    Frames.Reset();
-    OnsetAges.Reset();
     UWorld* World = GetWorld();
     APlayerController* Player = GetOwningPlayer();
-    USoundVisualizationSubsystem* System = World ? World->GetSubsystem<USoundVisualizationSubsystem>() : nullptr;
-    if (!System) { return; }
-
-    // The subsystem reports every playback (each footstep, each thud) and retains it while it fades, so
-    // one repeating emitter shows up several times. Merge same-category frames within MergeRadiusMeters
-    // into one marker: the freshest playback represents it, in the slot of the most important one.
-    auto Near = [this](const FName Category, const FVector& Location, const FName OtherCategory, const FVector& OtherLocation)
+    UpdateAccumulator += InDeltaTime;
+    if (UpdateAccumulator >= 1.0f / 30.0f)
     {
-        return Category == OtherCategory && FVector::DistSquared(Location, OtherLocation) < FMath::Square(MergeRadiusMeters * 100.0f);
-    };
-    for (const FSoundCompassSourceFrame& Frame : System->GetVisualizationFrames(Player))
-    {
-        FSoundCompassSourceFrame* Same = Frames.FindByPredicate([&](const FSoundCompassSourceFrame& Other)
+        UpdateAccumulator = 0.0f;
+        Frames.Reset();
+        OnsetAges.Reset();
+        USoundVisualizationSubsystem* System = World ? World->GetSubsystem<USoundVisualizationSubsystem>() : nullptr;
+        if (!System)
         {
-            return Near(Frame.Category, Frame.WorldLocation, Other.Category, Other.WorldLocation);
-        });
-        if (!Same) { Frames.Add(Frame); }
-        else if (Frame.VisualAlpha > Same->VisualAlpha) { *Same = Frame; }
-    }
+            CurrentPitch = ViewPitchDegrees;
+            return;
+        }
 
-    // Track merged markers over time so the onset wave plays once when a marker appears.
-    const double Now = World->GetTimeSeconds();
-    for (const FSoundCompassSourceFrame& Frame : Frames)
-    {
-        FMarkerTrack* Track = Tracks.FindByPredicate([&](const FMarkerTrack& Other)
+        // The subsystem reports every playback (each footstep, each thud) and retains it while it fades, so
+        // one repeating emitter shows up several times. Merge same-category frames within MergeRadiusMeters
+        // into one marker: the freshest playback represents it, in the slot of the most important one.
+        auto Near = [this](const FName Category, const FVector& Location, const FName OtherCategory, const FVector& OtherLocation)
         {
-            return Near(Frame.Category, Frame.WorldLocation, Other.Category, Other.Location);
-        });
-        if (!Track) { Track = &Tracks.Add_GetRef({Frame.Category, Frame.WorldLocation, Now, Now}); }
-        Track->Location = Frame.WorldLocation;
-        Track->LastSeen = Now;
-        OnsetAges.Add(static_cast<float>(Now - Track->OnsetTime));
+            return Category == OtherCategory && FVector::DistSquared(Location, OtherLocation) < FMath::Square(MergeRadiusMeters * 100.0f);
+        };
+        for (const FSoundCompassSourceFrame& Frame : System->GetVisualizationFrames(Player))
+        {
+            FSoundCompassSourceFrame* Same = Frames.FindByPredicate([&](const FSoundCompassSourceFrame& Other)
+            {
+                return Near(Frame.Category, Frame.WorldLocation, Other.Category, Other.WorldLocation);
+            });
+            if (!Same) { Frames.Add(Frame); }
+            else if (Frame.VisualAlpha > Same->VisualAlpha) { *Same = Frame; }
+        }
+
+        // Track merged markers over time so the onset wave plays once when a marker appears.
+        const double Now = World->GetTimeSeconds();
+        for (const FSoundCompassSourceFrame& Frame : Frames)
+        {
+            FMarkerTrack* Track = Tracks.FindByPredicate([&](const FMarkerTrack& Other)
+            {
+                return Near(Frame.Category, Frame.WorldLocation, Other.Category, Other.Location);
+            });
+            if (!Track) { Track = &Tracks.Add_GetRef({Frame.Category, Frame.WorldLocation, Now, Now}); }
+            Track->Location = Frame.WorldLocation;
+            Track->LastSeen = Now;
+            OnsetAges.Add(static_cast<float>(Now - Track->OnsetTime));
+        }
+        Tracks.RemoveAll([Now](const FMarkerTrack& Track) { return Now - Track.LastSeen > 0.25; });
     }
-    Tracks.RemoveAll([Now](const FMarkerTrack& Track) { return Now - Track.LastSeen > 0.25; });
+    else
+    {
+        for (float& Age : OnsetAges) { Age += InDeltaTime; }
+    }
 
     const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
     const APlayerCameraManager* Camera = Player ? Player->PlayerCameraManager.Get() : nullptr;
@@ -328,6 +354,7 @@ int32 USoundHaloWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
     using namespace SoundHaloGeometry;
     const int32 Layer = Super::NativePaint(Args, Geometry, CullingRect, Elements, LayerId, Style, bEnabled) + 1;
     const FVector2D Size = Geometry.GetLocalSize();
+    if (Size.X <= 1.0 || Size.Y <= 1.0) { return Layer; }
     const FVector2D Center = Size * 0.5f;
     const float PixelScale = FMath::Min(1.0f, static_cast<float>(Size.Y / 900.0));
     const float Radius = RingRadius * PixelScale;
@@ -501,7 +528,10 @@ int32 USoundHaloWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
     const FSlateFontInfo SmallFont = FCoreStyle::GetDefaultFontStyle("Bold", 11);
     const FSlateFontInfo NumberFont = FCoreStyle::GetDefaultFontStyle("Bold", 13);
     const FVector2D PillPad(4.0f, 1.0f);
-    const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+    const TSharedPtr<FSlateFontMeasure> Measure = (bShowLabels && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+        ? TSharedPtr<FSlateFontMeasure>(FSlateApplication::Get().GetRenderer()->GetFontMeasureService())
+        : nullptr;
+    const bool bDrawLabels = bShowLabels && Measure.IsValid();
     struct FMarker { int32 Frame; float Pixels; FLinearColor Color; float Closeness; FString Name, Distance; };
     TArray<FMarker> Markers;
     TArray<FMarkerLayout> Layout;
@@ -530,7 +560,7 @@ int32 USoundHaloWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
         FMarkerLayout Item;
         Item.Anchor = MarkerAnchor(Frame.AzimuthDegrees, Closeness);
         Item.IconRadius = 0.84f * Pixels; // outline radius
-        if (bShowLabels)
+        if (bDrawLabels)
         {
             const FVector2D NameSize = Measure->Measure(Marker.Name, SmallFont);
             const FVector2D DistanceSize = Measure->Measure(Marker.Distance, NumberFont);
@@ -543,8 +573,8 @@ int32 USoundHaloWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 
     FShapeBuffer Under{{}, {}, Transform};
     FShapeBuffer Over{{}, {}, Transform};
-    struct FText { FVector2D TopLeft; FString Text; FSlateFontInfo Font; FVector2D Size; float Alpha; };
-    TArray<FText> Texts;
+    struct FLabelItem { FVector2D TopLeft; FString Text; FSlateFontInfo Font; FVector2D Size; float Alpha; };
+    TArray<FLabelItem> Texts;
     for (int32 Index = 0; Index < Markers.Num(); ++Index)
     {
         const FMarker& Marker = Markers[Index];
@@ -607,7 +637,7 @@ int32 USoundHaloWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
             Over.Disc(Pos + FVector2D(0.0f, 0.28f) * P, 0.08f * P, Glyph, 12);
         }
 
-        if (bShowLabels)
+        if (bDrawLabels)
         {
             // Label block: one pill, name above distance. Labels go first when a marker fades.
             const float TextAlpha = FMath::SmoothStep(0.45f, 0.85f, Frame.VisualAlpha);
@@ -621,7 +651,7 @@ int32 USoundHaloWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
                 DistanceSize, TextAlpha});
         }
     }
-    if (bShowLabels)
+    if (bDrawLabels)
     {
         for (const TPair<FVector2D, FString>& Range : RangeLabels)
         {
@@ -646,7 +676,7 @@ int32 USoundHaloWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
     }
     Over.Flush(Elements, Layer + 3);
 
-    for (const FText& Text : Texts)
+    for (const FLabelItem& Text : Texts)
     {
         FSlateDrawElement::MakeText(Elements, Layer + 4, Geometry.ToPaintGeometry(Text.Size, FSlateLayoutTransform(Text.TopLeft)),
             Text.Text, Text.Font, ESlateDrawEffect::None, FLinearColor(0.95f, 0.97f, 1.0f, Text.Alpha));

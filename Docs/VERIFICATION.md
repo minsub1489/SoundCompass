@@ -1,5 +1,39 @@
 # 검증 기록
 
+## 발소리 개선 후속 실험 — 2026-12-05 (Asia/Seoul)
+
+- 발소리 재학습에 이어 세 가지를 더 시도했습니다.
+- HaloTest의 겹친 발소리 클립 269개를 학습에 추가: held-out mixed 발소리 3/68로 변화가 없었습니다(이전과 동일).
+- 스펙트럼·엔벨로프 특징 + RandomForest 검출기: HaloTest의 다른 클래스 119개를 전부 발소리로 오탐해(맵 negative 오탐률 99%) 사용할 수 없었습니다.
+- EfficientAT 백본 마지막 두 블록과 16클래스 분류기를 미세조정: val top-1 0.156, 합성 100장면 0.22, held-out mixed 68/68은 전부 Footstep으로 찍는 붕괴였습니다. HaloTest의 다른 클래스 119/119도 Footstep으로 오탐했습니다.
+- 세 방법 모두 목표 맵의 발소리 문제를 해결하지 못했습니다. 기본 헤드는 이전 것으로 유지합니다. 실험 가중치는 `Saved/ModelEval/weights/heads/`, 수집·학습 스크립트는 `Saved/ModelEval/diagnosis/`에 남겼습니다.
+- 원인은 소리가 겹치는 맵의 도메인과 발소리·다른 클래스 특징의 중첩으로 보입니다. 다음은 균형 잡힌 hard-negative 데이터로 이진 검출기를 만드는 쪽이 맞습니다.
+
+## 발소리 재학습 실험 — 2026-12-05 (Asia/Seoul)
+
+- HaloTest에서 발소리 정답 163개 중 모델이 Footstep으로 맞힌 것은 2개였습니다. 발소리 데이터를 늘리면 나아지는지 확인하기 위해 발소리 전용 맵(`/Game/Scratch/Lvl_FootstepTest`, Concrete/Gravel/Heels)을 만들어 5분 동안 루프백 오디오와 UE 정답을 기록했습니다.
+- clean45 발소리 100개를 잘라 `collect_train`에 80개를 추가하고 EfficientAT mn10 게임 헤드를 다시 학습했습니다. 나머지 20개는 held-out 검증에 썼습니다.
+- 합성 100장면: class_acc 0.396 → 0.422, macro F1 0.364 → 0.407, game test top-1 0.628 → 0.634, Wood 발소리 3/7 → 6/7. held-out 발소리는 8/20으로 같았습니다.
+- 같은 HaloTest 오디오를 두 헤드가 동시에 분석한 A/B: 이전 헤드 recall 0.474, 지연 중앙 421 ms, 발소리 2/163; 재학습 헤드 recall 0.372, 지연 658 ms, 발소리 0/163.
+- 깨끗한 발소리 데이터는 소리가 겹치는 HaloTest 믹스로 전이되지 않았습니다. 재학습 헤드는 채택하지 않았고 기본 헤드를 유지합니다. 재학습 가중치는 `Saved/ModelEval/weights/heads/efficientat_mn10_game_footstep.pt`에 실험용으로 남겼습니다.
+- 다음 후보: HaloTest의 겹친 클립 자체로 미세조정, 클래스 prior·임계값 보정, 발소리 전용 검출기.
+
+## 외부 분석기 분류기 비교 — 2026-12-05 (Asia/Seoul)
+
+- 테스트 환경: `/Game/SoundTest/Lvl_HaloTest`(제자리에서 주변 소리를 확인하는 맵). 스테레오 출력, 48 kHz, 106초.
+- 같은 순간의 루프백 오디오를 EfficientAT mn10 게임 헤드와 CLAP larger_general 게임 헤드가 동시에 분석했습니다. UE 정답 스트림은 별도 포트로 기록한 뒤 각 모델 기록과 합쳐 비교했습니다.
+- 정답 소스 493개 중 41%가 발소리(Footstep 201)였고, 그다음이 Other 118, Throwable 46, Gunshot 34, Door 29, GlassBreak 27, Alarm 21, Explosion 16이었습니다.
+- 같은 정답과 같은 오디오로 비교한 결과입니다.
+
+| 모델 | recall | class_acc | 방위 MAE | 앞뒤 혼동률 | 지연 중앙 / p90 |
+| --- | --- | --- | --- | --- | --- |
+| EfficientAT mn10 + 게임 헤드 | 0.444 | 0.027 | 17.1° | 0.055 | 579 / 653 ms |
+| CLAP + 게임 헤드 | 0.345 | 0.035 | 22.7° | 0.088 | 650 / 995 ms |
+
+- 방위와 재현율은 EfficientAT가 앞섰습니다. 클래스 정확도는 둘 다 3% 수준이었습니다. 이 맵은 여러 소리가 겹쳐 울리고 정답 id가 소리마다 생기므로, 시간·방위만으로 짝을 짓는 비교 도구에서는 클래스 지표가 실제보다 낮게 나옵니다(추정). 그래도 발소리 201개 중 모델이 Footstep으로 맞힌 것은 두 모델 모두 3개뿐이었습니다.
+- 합성 장면 100개에서는 CLAP의 class_acc가 0.448로 EfficientAT(0.396)보다 높았습니다. 그러나 이 게임 맵에서는 재현율·방위·지연이 모두 나빠 기본 분류기로 채택하지 않았습니다. CLAP은 `--classifier head_clap_general_game` 옵션으로 남깁니다.
+- CLAP 백본(740MB, Apache-2.0)은 첫 실행 때 Hugging Face에서 받고, 헤드(0.5MB)는 저장소에 포함했습니다. EfficientAT 백본은 기존처럼 20MB를 받습니다.
+
 ## 사운드 테스트 맵 비주얼 개선과 음원별 작동 영상 — 2026-11-04 (Asia/Seoul)
 
 - Unreal Engine 5.8.3 / Windows 에디터에서 `Lvl_ThirdPerson`을 수정했습니다. 맵 체크 결과는 오류 0회, 경고 0회입니다.

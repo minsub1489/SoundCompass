@@ -140,7 +140,10 @@ void USoundVisualizationWidget::NativeTick(const FGeometry& MyGeometry, float In
         }
     }
     UpdateMarkers(MyGeometry);
-    InvalidateLayoutAndVolatility();
+    if (IsVisible() && (bShowCompass || bShowSignal || bShowSourceList))
+    {
+        InvalidateLayoutAndVolatility();
+    }
 }
 
 void USoundVisualizationWidget::UpdateMarkers(const FGeometry& MyGeometry)
@@ -211,11 +214,13 @@ void USoundVisualizationWidget::UpdateMarkers(const FGeometry& MyGeometry)
                             FLinearColor(0.02f, 0.035f, 0.06f), 1.5f);
                         BadgeBrush.OutlineSettings.bUseBrushTransparency = true;
                         Badge->SetBrush(BadgeBrush);
-                        UCanvasPanelSlot* BadgeSlot = Canvas->AddChildToCanvas(Badge);
-                        BadgeSlot->SetAnchors(FAnchors(0.5f, 0.5f));
-                        BadgeSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-                        BadgeSlot->SetPosition(FVector2D::ZeroVector);
-                        BadgeSlot->SetZOrder(-1);
+                        if (UCanvasPanelSlot* BadgeSlot = Canvas->AddChildToCanvas(Badge))
+                        {
+                            BadgeSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+                            BadgeSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+                            BadgeSlot->SetPosition(FVector2D::ZeroVector);
+                            BadgeSlot->SetZOrder(-1);
+                        }
                     }
                 }
                 Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -223,11 +228,13 @@ void USoundVisualizationWidget::UpdateMarkers(const FGeometry& MyGeometry)
         }
         if (!Marker) { continue; }
         const float Angle = FMath::DegreesToRadians(Source.AzimuthDegrees);
-        UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(Marker->Slot);
-        MarkerSlot->SetAlignment(FVector2D(0.5, 0.5));
-        MarkerSlot->SetPosition(Center + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) *
-            (Radius + (Source.SourceId % 3) * 8.0f * Scale));
-        MarkerSlot->SetSize(FVector2D(MarkerExtent, MarkerExtent) * Scale);
+        if (UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(Marker->Slot))
+        {
+            MarkerSlot->SetAlignment(FVector2D(0.5, 0.5));
+            MarkerSlot->SetPosition(Center + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) *
+                (Radius + (Source.SourceId % 3) * 8.0f * Scale));
+            MarkerSlot->SetSize(FVector2D(MarkerExtent, MarkerExtent) * Scale);
+        }
         const FLinearColor Color = Occluded(GetCategoryColor(Source.Category), Source.bOccluded);
         if (UImage* Icon = Cast<UImage>(Marker->GetWidgetFromName(TEXT("Image_Icon"))))
         {

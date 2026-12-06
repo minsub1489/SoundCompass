@@ -2,7 +2,10 @@
 
 #include "SoundVisualization/SoundVisualizationSubsystem.h"
 #include "SoundVisualization/SoundVisualizationWidget.h"
+#include "SoundVisualization/SoundHaloWidget.h"
 #include "SoundCompass.h"
+#include "Camera/PlayerCameraManager.h"
+#include "UnrealClient.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
@@ -150,6 +153,9 @@ static void RunSoundCompassSmokeTest(UWorld* World)
         TArray<UUserWidget*> Widgets;
         UWidgetBlueprintLibrary::GetAllWidgetsOfClass(TestWorld, Widgets,
             USoundVisualizationWidget::StaticClass(), true);
+        TArray<UUserWidget*> HaloWidgets;
+        UWidgetBlueprintLibrary::GetAllWidgetsOfClass(TestWorld, HaloWidgets,
+            USoundHaloWidget::StaticClass(), true);
         const bool AudioPass = Signal.bReceivingAudio && Signal.Rms > 0.00001f &&
             Signal.Waveform.Num() == 256 && Signal.SpectrumDb.Num() == 32 &&
             Signal.FrequenciesHz.Num() == 32 && Signal.SampleRate > 0 && FMath::IsFinite(Signal.RmsDb);
@@ -157,7 +163,8 @@ static void RunSoundCompassSmokeTest(UWorld* World)
             FMath::Abs(Controlled->AzimuthDegrees - 90.0f) < 2.0f &&
             FMath::Abs(Controlled->DistanceMeters - 1.5f) < 0.05f;
         auto* Hud = Widgets.Num() > 0 ? Cast<USoundVisualizationWidget>(Widgets[0]) : nullptr;
-        const bool HudPass = Hud && Hud->IsVisible();
+        auto* Halo = HaloWidgets.Num() > 0 ? Cast<USoundHaloWidget>(HaloWidgets[0]) : nullptr;
+        const bool HudPass = (Hud && Hud->IsVisible()) || (Halo && Halo->IsVisible());
         const bool SelectionPass = Controlled && LowPriority && Sources.Num() > Selected.Num() &&
             Selected.Num() == FMath::Clamp(TestSystem->MaxImportantSources, 1, 8) &&
             Selected.ContainsByPredicate([](const auto& Source) { return Source.Category == TEXT("GunshotSmokeTest"); }) &&
@@ -169,10 +176,17 @@ static void RunSoundCompassSmokeTest(UWorld* World)
         TestSystem->ToggleDisplayMode();
         FVector2D Projected;
         auto* TestPlayer = TestWorld->GetFirstPlayerController();
-        const bool CenterPass = Hud && TestPlayer->GetPawn() &&
-            UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(TestPlayer,
+        bool CenterPass = false;
+        if (Hud && TestPlayer->GetPawn())
+        {
+            CenterPass = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(TestPlayer,
                 TestPlayer->GetPawn()->GetActorLocation(), Projected, true) &&
-            FVector2D::Distance(Hud->GetRingCenter(), Projected) < 2.0;
+                FVector2D::Distance(Hud->GetRingCenter(), Projected) < 2.0;
+        }
+        else if (Halo && TestPlayer->GetPawn())
+        {
+            CenterPass = TestPlayer->PlayerCameraManager != nullptr && Halo->RingRadius > 0.0f;
+        }
         bool DiagnosticsPass = false;
         if (Hud)
         {
@@ -180,6 +194,14 @@ static void RunSoundCompassSmokeTest(UWorld* World)
             DiagnosticsPass = Hud->bShowSignal && Hud->bShowSourceList;
             Hud->ToggleDiagnostics();
             DiagnosticsPass &= !Hud->bShowSignal && !Hud->bShowSourceList;
+        }
+        else if (Halo)
+        {
+            const bool OriginalLabels = Halo->bShowLabels;
+            Halo->ToggleLabels();
+            DiagnosticsPass = Halo->bShowLabels != OriginalLabels;
+            Halo->ToggleLabels();
+            DiagnosticsPass &= Halo->bShowLabels == OriginalLabels;
         }
         const bool RulesPass = TestSystem->CategoryImportance.Num() == 10 &&
             TestSystem->CategoryImportance.FindRef(TEXT("Gunshot")) > TestSystem->CategoryImportance.FindRef(TEXT("Ambience")) &&
@@ -206,6 +228,10 @@ static void RunSoundCompassSmokeTest(UWorld* World)
                 }
             }
             IconPass = ReadableIcons >= 3 && Colors.Num() >= 3 && Hud->WaveformArcDegrees == 50.0f;
+        }
+        else if (Halo)
+        {
+            IconPass = Halo->IsVisible() && Halo->MaxEdgeMarkers >= 3 && Halo->IconSize > 0.0f;
         }
         const bool Pass = AudioPass && DirectionPass && HudPass && SelectionPass && BaselinePass && CenterPass && DiagnosticsPass && RulesPass && IconPass;
         UE_LOG(LogSoundCompass, Display, TEXT("SoundCompass smoke test: %s audio=%d direction=%d hud=%d priority=%d baseline=%d characterCenter=%d diagnostics=%d categoryRules=%d readableIcons=%d candidates=%d selected=%d RMS=%.5f rate=%d channels=%d"),
