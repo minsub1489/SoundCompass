@@ -1,9 +1,9 @@
-"""Non-ML baseline: azimuth from interaural time difference (GCC-PHAT) with level-difference fallbacks, distance from level.
+"""Non-ML baseline: azimuth from interaural time difference (GCC-PHAT) with level-difference fallbacks.
 
 Stereo/binaural cannot separate front from back with ITD/ILD alone, so this returns a lateral angle in
 [-90, 90] (front hemisphere). Amplitude-panned stereo has no ITD at all: both channels are in phase, the PHAT peak sits
-at lag 0 at full height, so a zero ITD is read through the constant-power pan law instead. Distance comes from the
-chunk level through the inverse-distance line fitted on data_val (diagnosis/fit_level_distance.py). No class.
+at lag 0 at full height, so a zero ITD is read through the constant-power pan law instead. No class and no distance:
+the fitted absolute level line is not portable across games, so the analyzer's session-relative level bins supply it.
 """
 import numpy as np
 
@@ -16,7 +16,8 @@ ILD_AT_90_DB = 12.0  # shortcut: generic >2 kHz ILD at 90 deg for broadband soun
 MIN_PEAK = 0.08  # PHAT peak below this = no reliable ITD (diffuse/reverberant chunk), fall back to ILD
 PAN_ITD_S = 1.5 / 48000  # |ITD| under ~1.5 samples: no time cue, read the level ratio as a pan position
 # log10(distance m) = DIST_A + DIST_B * chunk level dBFS, fitted on data_val (B ~ -1/20 = inverse-distance law).
-# shortcut: only valid where sources are levelled like gen_scenes.py (-26 dBFS at 1 m); calibrate per game.
+# Offline evaluation only: it assumes sources levelled like gen_scenes.py (-26 dBFS at 1 m), so predict() leaves
+# distance to the pipeline's per-session level bins.
 DIST_A, DIST_B = -1.6696, -0.04998
 
 

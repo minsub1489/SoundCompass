@@ -1,5 +1,7 @@
 # Halo 오버레이 분석기 구현 계획
 
+**Status (2026-11-30):** Task 1~8과 10은 구현되어 있고 테스트가 통과합니다(분석기 78 passed/1 skipped, 도구 10 passed). Task 9의 조정값은 `analyzer.json`에 반영했습니다(상승 12 dB, 기본 임계값 0.4, near/mid 8/24 dB, `class_map`). 7.1 장면 평가 원자료는 `Saved/`가 Git 추적 대상이 아니라 저장소에 없습니다. Task 11은 `Docs/VERIFICATION.md`와 `Docs/HALO_OVERLAY_E2E_KO.md`에 기록했습니다. 파일 입력 600장면 평가는 재현율 66.0%, 클래스 정확도 37.2%였고, 화면 확인과 게임 FPS 하락은 아직 확인하지 못했습니다. 백로그 드롭, 온셋 게이트, 레벨 거리, 8ch dB 보정을 이번에 반영했습니다. 아래 체크박스는 당시 기록을 그대로 둡니다.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 시스템 출력 오디오(WASAPI 루프백)를 분석해 소리의 종류, 방위, 앞뒤 신뢰도, 거리 구간을 추정하고, 표시부 계획과 같은 UDP 메시지로 보내는 분석기를 만듭니다.

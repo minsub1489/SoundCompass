@@ -1,4 +1,5 @@
 """Audio input: a WAV file (tests, replays) or WASAPI loopback of the default output device, cut into windows."""
+import sys
 import time
 from pathlib import Path
 from typing import Iterator
@@ -209,3 +210,23 @@ class Windower:
                     out.append(w)
             self.next_emit += hop
         return out
+
+
+class RealtimeWindows:
+    """Bounded real-time policy: when analysis falls behind, keep the newest window and drop stale ones.
+
+    A dropped window is stale because the next window already contains its newest audio (1 s window, 100 ms hop).
+    The drop count is kept for logging and tests.
+    """
+
+    def __init__(self, max_queued: int = 1):
+        self.max_queued = max(1, int(max_queued))
+        self.dropped = 0
+
+    def latest(self, windows: list[np.ndarray]) -> list[np.ndarray]:
+        if len(windows) <= self.max_queued:
+            return windows
+        dropped = len(windows) - self.max_queued
+        self.dropped += dropped
+        print(f"halo_analyzer: dropped {dropped} stale window(s), keeping the newest {self.max_queued}", file=sys.stderr)
+        return windows[-self.max_queued:]

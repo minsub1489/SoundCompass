@@ -97,6 +97,14 @@ class _BaseEfficientATAdapter:
         # zero-pad shorter clips to the training window (10 s for game, 1 s for short)
         return torch.nn.functional.pad(x, (0, max(0, self._target_samples - x.shape[-1])))
 
+    def warmup(self, sr: int = 48000, runs: int = 2) -> None:
+        """Run dummy forward passes before live streaming to pay CUDA/JIT/resampler init up front."""
+        dummy = np.zeros((sr, 1), dtype=np.float32)
+        for _ in range(max(1, runs)):
+            self.predict(dummy, sr)
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
+
     def _format(self, p: np.ndarray) -> list[dict]:
         order = np.argsort(-p)
         picks = [order[0]] + [i for i in order[1:3] if p[i] > 0.5]

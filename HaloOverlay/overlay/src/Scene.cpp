@@ -27,10 +27,15 @@ float Scene::Alpha(const Track& track, double now) const
     return SoundCompassPresentation::Retention(now - track.lastSeen, config_.holdSeconds, config_.fadeSeconds);
 }
 
-void Scene::Apply(const Message& message, double now)
+void Scene::Tick(double now)
 {
     tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), [&](const Track& t) { return Alpha(t, now) <= 0.0f; }),
         tracks_.end());
+}
+
+void Scene::Apply(const Message& message, double now)
+{
+    Tick(now);
     if (message.src != config_.srcFilter) { return; }
 
     std::vector<bool> touched(tracks_.size(), false);
@@ -39,43 +44,52 @@ void Scene::Apply(const Message& message, double now)
         Track& track = tracks_[idx];
         const float prevLevel = track.last.level;
         const bool wasPending = track.last.pending;
-        if (!isNew && ((wasPending && !event.pending) ||
+        const bool nowPending = event.pending;
+        if (!isNew && ((wasPending && !nowPending) ||
             (event.level - prevLevel >= 0.15f && (now - track.onset) >= 0.25)))
         {
             track.onset = now;
         }
-        track.senderId = event.id;
+        if (event.id != 0) { track.senderId = event.id; }
         track.last = event;
         track.lastSeen = now;
         track.trail.Observe(event.level, now, 0.0f, config_.holdSeconds, config_.fadeSeconds);
         touched[idx] = true;
     };
 
-    // Pass 1: exact senderId + class match so restarted/stateless IDs never hijack another class's track.
+    // Pass 1: exact senderId + class (or neutral Unknown/pending promotion) so restarted IDs never hijack unrelated classes.
     std::vector<const Event*> unmatched;
     unmatched.reserve(message.events.size());
     for (const Event& event : message.events)
     {
         bool matched = false;
-        for (size_t i = 0; i < tracks_.size(); ++i)
+        if (event.id != 0)
         {
-            if (tracks_[i].senderId == event.id && tracks_[i].last.cls == event.cls)
+            for (size_t i = 0; i < tracks_.size(); ++i)
             {
-                touch(i, event, false);
-                matched = true;
-                break;
+                const bool sameOrPromoted = tracks_[i].last.cls == event.cls ||
+                    (tracks_[i].last.cls == "Unknown" && event.cls != "Unknown");
+                if (!touched[i] && tracks_[i].senderId == event.id && sameOrPromoted)
+                {
+                    touch(i, event, false);
+                    matched = true;
+                    break;
+                }
             }
         }
         if (!matched) { unmatched.push_back(&event); }
     }
 
-    // Pass 2: merge unseen IDs by (cls, azimuth) only into tracks not already claimed in this message.
+    // Pass 2: merge unseen IDs by (cls or Unknown promotion, azimuth) into unclaimed tracks.
     for (const Event* event : unmatched)
     {
         bool merged = false;
         for (size_t i = 0; i < tracks_.size(); ++i)
         {
-            if (!touched[i] && tracks_[i].last.cls == event->cls &&
+            const bool sameOrPromoted = tracks_[i].last.cls == event->cls ||
+                (tracks_[i].last.cls == "Unknown" && event->cls != "Unknown");
+            const bool canShare = !touched[i] || (event->id == 0 && tracks_[i].senderId == 0);
+            if (canShare && sameOrPromoted &&
                 std::fabs(AngleDiff(tracks_[i].last.az, event->az)) <= config_.mergeDegrees)
             {
                 touch(i, *event, false);
@@ -109,6 +123,7 @@ std::vector<Mark> Scene::Snapshot(double now) const
         const float rawImportance = SoundCompassImportance::Score(StyleOf(track.last.cls).baseImportance,
             distance ? *distance : std::numeric_limits<float>::quiet_NaN(), db);
         const float importance = rawImportance * std::clamp(track.last.conf, 0.25f, 1.0f);
+        if (config_.importantOnly && track.last.cls != "Unknown" && !track.last.pending && importance < config_.minImportance) { continue; }
         ranked.push_back({&track, alpha, importance});
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](const Ranked& a, const Ranked& b) { return a.importance > b.importance; });
@@ -130,7 +145,16 @@ std::vector<Mark> Scene::Snapshot(double now) const
         mark.onsetAge = static_cast<float>(now - track.onset);
         mark.importance = ranked[index].importance;
         mark.pending = track.last.pending;
-        const bool mirrored = track.last.fb < config_.mirrorBelowFb;
+        mark.stage = track.last.stage;
+        mark.muffled = track.last.muffled.value_or(0.0f);
+        const bool frontBackUnknown = track.last.fb < config_.mirrorBelowFb;
+        const bool mirrored = frontBackUnknown && config_.stereoMode == StereoMode::Mirror;
+        if (frontBackUnknown && config_.stereoMode == StereoMode::LeftRightOnly)
+        {
+            // Stereo-only mode: present an unambiguous lateral cue rather than duplicating front/back mirrors.
+            if (std::fabs(mark.az) > 15.0f) { mark.az = mark.az >= 0.0f ? 90.0f : -90.0f; }
+            else { mark.az = 0.0f; }
+        }
         if (!mark.pending)
         {
             const int slotsNeeded = mirrored ? 2 : 1;

@@ -1,7 +1,7 @@
 import numpy as np
 import soundfile as sf
 
-from halo_analyzer.audio import FileSource, Windower
+from halo_analyzer.audio import FileSource, RealtimeWindows, Windower
 
 
 def test_file_source_blocks(tmp_path):
@@ -66,3 +66,65 @@ def test_windower_validation_empty_and_large_block():
     assert len(small_out) == len(large_out) == 21
     for a, b in zip(small_out, large_out):
         assert np.array_equal(a, b)
+
+
+def test_realtime_policy_keeps_only_the_latest_windows():
+    policy = RealtimeWindows()
+    windows = [np.full((1, 1), i, np.float32) for i in range(4)]
+    assert policy.latest(windows[:1]) == windows[:1]
+    kept = policy.latest(windows)
+    assert len(kept) == 1 and kept[0] is windows[-1]
+    assert policy.dropped == 3
+
+
+def test_process_stream_drops_backlog_instead_of_processing_it():
+    from halo_analyzer.__main__ import process_stream
+
+    class Source:
+        def __iter__(self):
+            yield np.zeros((48000 * 2, 2), np.float32), 48000  # one block holding two seconds
+
+    class Analyzer:
+        def __init__(self):
+            self.calls = 0
+
+        def process(self, window, sr, t):
+            self.calls += 1
+            return "stereo", []
+
+    class Receiver:
+        def send(self, payload):
+            pass
+
+    analyzer = Analyzer()
+    policy = process_stream(Source(), Windower(), analyzer, Receiver(), clock=lambda: 0.0)
+    assert analyzer.calls == 1  # 11 windows were completed; only the newest is analysed
+    assert policy.dropped == 10
+
+
+def test_process_stream_skips_stale_audio_when_analysis_is_slow():
+    from halo_analyzer.__main__ import process_stream
+
+    class Source:
+        def __iter__(self):
+            for _ in range(500):  # five seconds in 10 ms blocks, like loopback
+                yield np.zeros((480, 2), np.float32), 48000
+
+    class SlowAnalyzer:
+        def __init__(self, now):
+            self.now, self.calls = now, 0
+
+        def process(self, window, sr, t):
+            self.calls += 1
+            self.now["t"] += 0.6  # analysis takes six hops
+            return "stereo", []
+
+    class Receiver:
+        def send(self, payload):
+            pass
+
+    now = {"t": 0.0}
+    analyzer = SlowAnalyzer(now)
+    policy = process_stream(Source(), Windower(), analyzer, Receiver(), clock=lambda: now["t"])
+    assert analyzer.calls < 12  # without catch-up this would process all 41 windows
+    assert policy.dropped > 20

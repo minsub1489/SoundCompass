@@ -17,12 +17,28 @@ from pathlib import Path
 import numpy as np
 
 from .adapters import load_adapter
-from .audio import FileSource, LoopbackSource, Windower
+from .audio import FileSource, LoopbackSource, RealtimeWindows, Windower
 from .pipeline import Analyzer, AnalyzerConfig
 from .protocol import Sender, encode
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE.parent / "analyzer.json"
+
+
+def warmup_models(classifier, spatial=None, sr: int = 48000, runs: int = 2) -> None:
+    """Pay CUDA/torch/resampler cold-start cost before audio streaming starts so the first sound does not stall."""
+    if hasattr(classifier, "warmup"):
+        classifier.warmup(sr=sr, runs=runs)
+    else:
+        dummy_mono = np.zeros((sr, 1), dtype=np.float32)
+        for _ in range(max(1, runs)):
+            classifier.predict(dummy_mono, sr)
+    if spatial is not None and spatial is not classifier:
+        if hasattr(spatial, "warmup"):
+            spatial.warmup(sr=sr, runs=runs)
+        else:
+            dummy_stereo = np.zeros((sr, 2), dtype=np.float32)
+            spatial.predict(dummy_stereo, sr)
 
 
 def resolve_device(device: str) -> str:
@@ -46,6 +62,7 @@ def resolve_classifier(requested: str, device: str) -> str:
 def load_config(config_path: Path | None) -> AnalyzerConfig:
     if config_path is None:
         if not DEFAULT_CONFIG.exists():
+            print(f"halo_analyzer: config {DEFAULT_CONFIG} not found, using defaults", file=sys.stderr)
             return AnalyzerConfig()
         path = DEFAULT_CONFIG
     else:
@@ -74,6 +91,16 @@ def load_config(config_path: Path | None) -> AnalyzerConfig:
         raise SystemExit(f"config hop_s must be > 0, got {cfg.hop_s!r}")
     if not isinstance(cfg.tracker_grace_hops, int) or isinstance(cfg.tracker_grace_hops, bool) or cfg.tracker_grace_hops < 0:
         raise SystemExit(f"config tracker_grace_hops must be an integer >= 0, got {cfg.tracker_grace_hops!r}")
+    if cfg.track_ttl_hops is not None and (
+        not isinstance(cfg.track_ttl_hops, int) or isinstance(cfg.track_ttl_hops, bool) or cfg.track_ttl_hops < 0
+    ):
+        raise SystemExit(f"config track_ttl_hops must be an integer >= 0, got {cfg.track_ttl_hops!r}")
+    if not (0.0 < cfg.maintain_ratio <= 1.0):
+        raise SystemExit(f"config maintain_ratio must be in (0, 1], got {cfg.maintain_ratio!r}")
+    if not isinstance(cfg.confirm_hops, int) or isinstance(cfg.confirm_hops, bool) or cfg.confirm_hops < 1:
+        raise SystemExit(f"config confirm_hops must be an integer >= 1, got {cfg.confirm_hops!r}")
+    if not (0.0 <= cfg.confirm_threshold <= 1.0):
+        raise SystemExit(f"config confirm_threshold must be in [0, 1], got {cfg.confirm_threshold!r}")
     if not isinstance(cfg.stream_median_hops, int) or isinstance(cfg.stream_median_hops, bool) or cfg.stream_median_hops < 1:
         raise SystemExit(f"config stream_median_hops must be an integer >= 1, got {cfg.stream_median_hops!r}")
     if not isinstance(cfg.stream_causal_frames, int) or isinstance(cfg.stream_causal_frames, bool) or cfg.stream_causal_frames < 0:
@@ -99,6 +126,18 @@ def parse_ports(raw: str) -> list[int]:
             raise SystemExit(f"UDP port out of range 1..65535: {port}")
         ports.append(port)
     return ports
+
+
+def input_error(path: Path) -> str | None:
+    """A clear reason the WAV cannot be used, or None."""
+    if not path.is_file():
+        return f"input WAV not found: {path}"
+    import soundfile as sf
+    try:
+        sf.info(str(path))
+    except (OSError, RuntimeError) as exc:
+        return f"cannot read input WAV {path}: {exc}"
+    return None
 
 
 def _iter_loopback_queued(stop: threading.Event, max_blocks: int = 128):
@@ -154,6 +193,37 @@ def _iter_loopback_queued(stop: threading.Event, max_blocks: int = 128):
         thread.join(timeout=1.0)
 
 
+def process_stream(source, windower, analyzer, sender, policy=None, clock=time.perf_counter, rewind_s=None):
+    """Analyse the newest window and skip stale buffered audio when the analyzer falls behind real time.
+
+    The source is read without analysis until the audio clock reaches wall time (minus one hop), so a slow hop
+    drops stale windows instead of queueing them. RealtimeWindows still guards a push that returns several.
+    """
+    policy = policy if policy is not None else RealtimeWindows()
+    if rewind_s is None:
+        rewind_s = getattr(windower, "hop_s", 0.1)
+    start = clock()
+    blocks, audio_t, finished = iter(source), 0.0, False
+    while not finished:
+        pending, sr = [], None
+        while True:
+            try:
+                block, sr = next(blocks)
+            except StopIteration:
+                finished = True
+                break
+            audio_t += len(block) / sr
+            pending += windower.push(block, sr)
+            if audio_t >= clock() - start - rewind_s:
+                break
+        if sr is not None:
+            for window in policy.latest(pending):
+                t = clock() - start
+                mode, events = analyzer.process(window, sr, t)
+                sender.send(encode(events, mode, t))
+    return policy
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input", default="loopback", help="loopback or a WAV file played in real time")
@@ -169,7 +239,15 @@ def main(argv=None) -> int:
     ap.add_argument("--streaming", action="store_true", help="enable end-to-end streaming mode (#4A, median+hysteresis)")
     ap.add_argument("--causal-frames", type=int, default=None, help="trailing 50ms SELD frames when streaming (e.g. 4 = 200ms)")
     ap.add_argument("--spatial-tse", action="store_true", help="enable neural SpatialTSE target extraction for overlapping stereo")
+    ap.add_argument("--direction-first", action="store_true", help="emit neutral direction marker before class confirmation")
+    ap.add_argument("--no-warmup", action="store_true", help="skip dummy startup inference warmup")
     args = ap.parse_args(argv)
+
+    if args.input != "loopback":
+        problem = input_error(Path(args.input))
+        if problem is not None:
+            print(f"halo_analyzer: {problem}", file=sys.stderr)
+            return 2
 
     config = load_config(args.config)
     if args.neural_sep or args.jss:
@@ -178,6 +256,8 @@ def main(argv=None) -> int:
         config.streaming_mode = True
     if args.spatial_tse:
         config.spatial_tse = True
+    if args.direction_first:
+        config.direction_first = True
     if args.causal_frames is not None:
         if args.causal_frames < 0:
             raise SystemExit(f"invalid --causal-frames: must be >= 0, got {args.causal_frames!r}")
@@ -196,10 +276,8 @@ def main(argv=None) -> int:
         spatial = classifier  # one model for class and direction, loaded once
     else:
         spatial = load_adapter(args.spatial, args.modeleval, device)
-    # Warm up classifier + resampler before audio capture starts so the first live hop has zero cold-start stall.
-    classifier.predict(np.zeros((48000, 1), np.float32), 48000)
-    if spatial is not None and spatial is not classifier:
-        spatial.predict(np.zeros((48000, 2), np.float32), 48000)
+    if not args.no_warmup:
+        warmup_models(classifier, spatial)
     separator = None
     if args.jss:
         from .models.jss_separator import JointSeparatorSED
@@ -232,15 +310,9 @@ def main(argv=None) -> int:
     stop = threading.Event()
     source = _iter_loopback_queued(stop) if args.input == "loopback" else FileSource(Path(args.input))
     windower = Windower(hop_s=config.hop_s)
-    window_idx = 0
     with Sender(ports) as sender:
         try:
-            for block, sr in source:
-                for window in windower.push(block, sr):
-                    t = window_idx * windower.hop_s
-                    window_idx += 1
-                    mode, events = analyzer.process(window, sr, t)
-                    sender.send(encode(events, mode, t))
+            process_stream(source, windower, analyzer, sender)
         except KeyboardInterrupt:
             pass
         finally:

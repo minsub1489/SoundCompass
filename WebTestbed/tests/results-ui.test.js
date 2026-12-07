@@ -9,16 +9,20 @@ const button = text => [...document.querySelectorAll('#ui button')].find(b => b.
 beforeAll(() => { document.body.innerHTML = '<div id="ui"></div>'; });
 
 describe('showResults', () => {
-  it('본 라운드는 CSV를 다시 저장할 수 있다', async () => {
+  it('본 라운드는 CSV와 이벤트 로그(JSONL)를 다시 저장할 수 있다', async () => {
     const { showResults } = await import('../src/ui.js');
     const onSave = vi.fn();
-    showResults(mk(false), { onNext: () => {}, onSave });
+    const onSaveEvents = vi.fn();
+    showResults(mk(false), { onNext: () => {}, onSave, onSaveEvents });
     button('CSV 다시 저장').click();
+    button('이벤트 로그').click();
     expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSaveEvents).toHaveBeenCalledTimes(1);
   });
   it('연습 라운드에는 저장 버튼이 없다', async () => {
     const { showResults } = await import('../src/ui.js');
-    showResults(mk(true), { onNext: () => {}, onSave: () => {} });
+    showResults(mk(true), { onNext: () => {}, onSave: () => {}, onSaveEvents: () => {} });
     expect(button('CSV 다시 저장')).toBeUndefined();
+    expect(button('이벤트 로그')).toBeUndefined();
   });
 });

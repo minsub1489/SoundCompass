@@ -3,7 +3,14 @@
   "monitor": 0,
   "labels_hotkey": "Ctrl+Alt+L",
   "quit_hotkey": "Ctrl+Alt+Q",
+  "toggle_hotkey": "Ctrl+Alt+V",
+  "mode_hotkey": "Ctrl+Alt+B",
   "view_pitch_degrees": 30.0,
   "src": "model",
-  "max_markers": 6
+  "max_markers": 6,
+  "vehicle_icon": "wheel",
+  "stereo_mode": "mirror",
+  "palette": "default",
+  "important_only": false,
+  "min_importance": 0.50
 }

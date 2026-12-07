@@ -1,6 +1,7 @@
 import numpy as np
+import pytest
 
-from halo_analyzer.distance import LevelDistance, peak_db
+from halo_analyzer.distance import LevelDistance, peak_db, power_db
 
 
 def test_needs_three_observations():
@@ -51,5 +52,12 @@ def test_peak_db_silence():
 
 def test_peak_db_finds_loud_frame():
     x = np.zeros((48000, 2), np.float32)
-    x[24000:26400] = 0.5  # 50 ms at 0.5 full scale
-    assert abs(peak_db(x, 48000) - 20 * np.log10(0.5)) < 0.5
+    x[24000:26400] = 0.5  # 50 ms at 0.5 full scale on both channels
+    assert abs(peak_db(x, 48000) - 10 * np.log10(0.5)) < 0.5  # power summed over channels
+
+
+def test_power_and_peak_use_the_same_channel_sum():
+    x = np.zeros((48000, 8), np.float32)
+    x[:, 0] = 0.5  # one of eight speakers
+    assert power_db(x) == pytest.approx(10 * np.log10(0.25), abs=0.01)
+    assert peak_db(x, 48000) == pytest.approx(power_db(x), abs=0.01)

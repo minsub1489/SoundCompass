@@ -26,6 +26,11 @@ RECT PickMonitorRect(const MonitorSet& monitors, int index);
 /**
  * Full-monitor, click-through, topmost window that never takes focus. Content is a premultiplied-alpha
  * swap chain attached through DirectComposition and drawn with Direct2D.
+ *
+ * WM_DPICHANGED adopts the rect Windows recommends and rebuilds the swap-chain buffers; WM_DISPLAYCHANGE
+ * re-resolves the configured monitor and does the same. The frame loop re-reads size and DPI every frame.
+ * If a buffer rebuild fails the old size is kept (the window is resized but the next Begin may draw nothing);
+ * moving the window to another monitor at runtime is not supported, only the configured monitor is followed.
  */
 class OverlayWindow
 {
@@ -58,6 +63,7 @@ private:
     bool CreateDeviceResources();
     void DestroyDeviceResources();
     bool CreateBackBuffer();
+    SyncStatus ResizeToRect(const RECT& rect);
 
     int monitorIndex_ = 0;
     HWND hwnd_ = nullptr;

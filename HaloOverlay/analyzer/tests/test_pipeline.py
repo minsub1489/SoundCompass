@@ -5,9 +5,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from halo_analyzer.adapters import load_adapter
+from halo_analyzer.distance import peak_db, power_db
 from halo_analyzer.pipeline import Analyzer, AnalyzerConfig
 from halo_analyzer.surround import LAYOUT_71
 from synth import noise, pan_71
@@ -391,3 +393,80 @@ def test_stereo_subband_multisource_separation():
     got = {e.cls: e.az for e in events}
     assert set(got) == {"Door", "Alarm"}
     assert got["Door"] < -20.0 and got["Alarm"] > 20.0
+
+
+def test_onsets_inside_grace_do_not_extend_the_new_class_window():
+    """Repeated transients within one grace must not keep the new-class window open forever."""
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+    analyzer = Analyzer(classifier, None, None, AnalyzerConfig(onset_grace_s=0.5))
+    now = {"t": 0.3}
+    analyzer.onset.update = lambda window, sr: now["t"] < 0.8  # an onset on every hop of the burst
+    loud = burst(8, 40.0)
+    assert [e.cls for e in analyzer.process(loud, SR, 0.3)[1]] == ["Door"]  # grace until t=0.8
+    for t in (0.4, 0.5, 0.6, 0.7):  # more onsets inside the same grace must not extend it
+        now["t"] = t
+        analyzer.process(loud, SR, t)
+    classifier.predict = lambda audio, sr: {"class": "Gunshot", "scores": {"Gunshot": 0.9, "Door": 0.1}}
+    now["t"] = 0.9  # past the original grace, no new onset on this hop
+    assert analyzer.process(loud, SR, 0.9)[1] == []
+
+
+def test_gcc_phat_leaves_distance_to_the_level_bins():
+    """The built-in GCC-PHAT baseline has no real distance, so the session level bins must run."""
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+    spatial = load_adapter("gcc_phat", FAKE, "cpu")
+    analyzer = Analyzer(classifier, spatial, "gcc_phat", AnalyzerConfig())
+    windows = [window for _ in range(4) for window in silence(2) + [burst(2)]]
+    events = [event for _, found in feed(analyzer, windows) for event in found]
+    assert len(events) == 4
+    assert events[-1].dist_m is None
+    assert events[-1].dist_src == "level" and events[-1].dist_bin is not None
+
+
+def test_spatial_model_distance_still_wins():
+    classifier = load_adapter("fake_classifier", FAKE, "cpu")
+    spatial = load_adapter("fake_spatial", FAKE, "cpu")
+    spatial.predict = lambda audio, sr: [{"class": "Door", "azimuth": 150.0, "distance": 7.5}]
+    analyzer = Analyzer(classifier, spatial, "fake_spatial", AnalyzerConfig(fb={"fake_spatial": 1.0}))
+    _, events = feed(analyzer, silence(2) + [burst(2)])[-1]
+    assert len(events) == 1
+    assert (events[0].dist_m, events[0].dist_src, events[0].dist_bin) == (7.5, "model", None)
+
+
+def test_level_reference_uses_prior_events_only():
+    """The current event must not lower its own reference: the first three observations cannot produce a bin."""
+    analyzer, _, _ = make(spatial=False)  # no reference_db defaults
+    windows = [window for _ in range(4) for window in silence(8) + [burst(8, 40.0)]]
+    events = [event for _, found in feed(analyzer, windows) for event in found]
+    assert len(events) == 4
+    assert [event.dist_bin for event in events[:3]] == [None, None, None]
+    assert events[3].dist_bin is not None
+
+
+def test_8ch_single_speaker_uses_summed_channel_power():
+    """Level and distance must both sum channel power, not average it away on an 8-channel device."""
+    analyzer, _, _ = make(spatial=False)
+    window = np.zeros((SR, 8), np.float32)
+    window[:, 0] = 0.5 * np.sin(2 * np.pi * 1000.0 * np.arange(SR) / SR)  # one speaker only
+    _, events = feed(analyzer, silence(8) + [window])[-1]
+    assert len(events) == 1
+    assert events[0].level == pytest.approx((power_db(window) + 60.0) / 60.0, abs=1e-6)
+    assert peak_db(window, SR) == pytest.approx(power_db(window), abs=0.5)
+
+
+def test_missing_config_warns_and_uses_defaults(tmp_path, capsys, monkeypatch):
+    import halo_analyzer.__main__ as main_mod
+
+    monkeypatch.setattr(main_mod, "DEFAULT_CONFIG", tmp_path / "missing.json")
+    config = main_mod.load_config(None)
+    assert config.default_threshold == AnalyzerConfig().default_threshold
+    assert "using defaults" in capsys.readouterr().err
+
+
+def test_missing_wav_exits_with_a_message(tmp_path, capsys):
+    from halo_analyzer.__main__ import main
+
+    code = main(["--input", str(tmp_path / "missing.wav"), "--classifier", "fake_classifier",
+                 "--spatial", "none", "--modeleval", str(FAKE), "--ports", "47879"])
+    assert code != 0
+    assert "missing.wav" in capsys.readouterr().err

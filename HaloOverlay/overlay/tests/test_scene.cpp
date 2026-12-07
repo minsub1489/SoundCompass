@@ -59,6 +59,44 @@ static void same_id_is_one_track()
     CHECK(!marks.empty() && Near(marks[0].onsetAge, 0.4, 1e-3));
 }
 
+static void stale_tracks_pruned_without_messages()
+{
+    // The sender stops entirely: nothing calls Apply, but the redraw tick must still drop the track.
+    Scene scene;
+    scene.Apply(Msg({Ev(1, "Gunshot", 10)}), 0.0);
+    CHECK(scene.TrackCount() == 1);
+    scene.Tick(1.0);
+    CHECK(scene.TrackCount() == 1); // still fading
+    scene.Tick(1.41);              // hold + fade are over
+    CHECK(scene.TrackCount() == 0);
+    CHECK(scene.Snapshot(1.41).empty());
+    CHECK(scene.Idle(1.41));
+}
+
+static void same_id_different_class_not_merged()
+{
+    // Sender ids are only unique within a class; id 7 reused by another class is another sound.
+    Scene scene;
+    scene.Apply(Msg({Ev(7, "Footstep", 10)}), 0.0);
+    scene.Apply(Msg({Ev(7, "Gunshot", 10)}), 0.1);
+    CHECK(scene.Snapshot(0.1).size() == 2);
+}
+
+static void zero_id_does_not_merge_different_classes()
+{
+    // id 0 means "no stable id": it must never act as a shared key.
+    Scene scene;
+    scene.Apply(Msg({Ev(0, "Door", 10), Ev(0, "Gunshot", 10)}), 0.0);
+    CHECK(scene.Snapshot(0.0).size() == 2);
+}
+
+static void zero_id_same_class_still_merges_by_angle()
+{
+    Scene scene;
+    scene.Apply(Msg({Ev(0, "Footstep", 10), Ev(0, "Footstep", 15)}), 0.0);
+    CHECK(scene.Snapshot(0.0).size() == 1);
+}
+
 static void merge_across_wrap()
 {
     Scene scene;
@@ -288,11 +326,82 @@ static void merged_level_jump_repulses_onset()
     CHECK(Near(scene.Snapshot(0.5).at(0).onsetAge, 0.0));
 }
 
+static void unknown_promotes_in_place()
+{
+    Scene scene;
+    Event dir = Ev(11, "Unknown", 45.0f, 1.0f, 0.5f);
+    dir.stage = EventStage::Direction;
+    scene.Apply(Msg({dir}), 0.0);
+    const auto first = scene.Snapshot(0.0);
+    CHECK(first.size() == 1 && first[0].cls == "Unknown" && first[0].stage == EventStage::Direction);
+
+    Event cls = Ev(11, "Footstep", 48.0f, 1.0f, 0.6f);
+    cls.stage = EventStage::Classified;
+    cls.muffled = 0.75f;
+    scene.Apply(Msg({cls}), 0.2);
+    const auto second = scene.Snapshot(0.2);
+    CHECK(second.size() == 1);
+    if (second.size() != 1) { return; }
+    CHECK(second[0].track == first[0].track);
+    CHECK(second[0].cls == "Footstep" && second[0].stage == EventStage::Classified);
+    CHECK(Near(second[0].onsetAge, 0.2, 1e-3));
+    CHECK(Near(second[0].muffled, 0.75, 1e-3));
+}
+
+static void stereo_left_right_only_avoids_mirror()
+{
+    SceneConfig cfg;
+    cfg.stereoMode = StereoMode::LeftRightOnly;
+    Scene scene(cfg);
+    scene.Apply(Msg({Ev(1, "Footstep", -35.0f, 0.0f, 0.6f), Ev(2, "Gunshot", 40.0f, 0.0f, 0.7f)}), 0.0);
+    const auto marks = scene.Snapshot(0.0);
+    CHECK(marks.size() == 2);
+    if (marks.size() != 2) { return; }
+    CHECK(!marks[0].mirrored && !marks[1].mirrored);
+    bool hasLeft = false, hasRight = false;
+    for (const Mark& m : marks)
+    {
+        if (Near(m.az, -90.0)) { hasLeft = true; }
+        if (Near(m.az, 90.0)) { hasRight = true; }
+    }
+    CHECK(hasLeft && hasRight);
+}
+
+static void important_only_filters_low_priority()
+{
+    SceneConfig cfg;
+    cfg.importantOnly = true;
+    cfg.minImportance = 0.55f;
+    Scene scene(cfg);
+    scene.Apply(Msg({Ev(1, "Gunshot", 20.0f, 1.0f, 0.8f), Ev(2, "Item", -40.0f, 1.0f, 0.2f), Ev(3, "Unknown", 90.0f, 1.0f, 0.4f)}), 0.0);
+    const auto marks = scene.Snapshot(0.0);
+    CHECK(marks.size() == 2);
+    for (const Mark& m : marks) { CHECK(m.cls != "Item"); }
+    scene.SetImportantOnly(false);
+    CHECK(scene.Snapshot(0.0).size() == 3);
+}
+
+static void palette_and_icons_complete()
+{
+    for (const char* name : {"Gunshot", "Explosion", "Footstep", "Door", "Voice", "Alarm", "GlassBreak",
+                             "Throwable", "Reload", "Vehicle", "Dog", "Fire", "Impact", "Item", "Unknown"})
+    {
+        CHECK(StyleOf(name).icon != nullptr);
+    }
+    const ClassStyle defGun = StyleOf("Gunshot", Palette::Default);
+    const ClassStyle deutGun = StyleOf("Gunshot", Palette::Deuteranopia);
+    CHECK(std::fabs(defGun.r - deutGun.r) > 0.05f || std::fabs(defGun.g - deutGun.g) > 0.05f);
+}
+
 int main()
 {
     RUN(event_appears_then_settles);
     RUN(sender_stops_marks_fade_out);
     RUN(same_id_is_one_track);
+    RUN(stale_tracks_pruned_without_messages);
+    RUN(same_id_different_class_not_merged);
+    RUN(zero_id_does_not_merge_different_classes);
+    RUN(zero_id_same_class_still_merges_by_angle);
     RUN(merge_across_wrap);
     RUN(different_class_not_merged);
     RUN(mirror_when_front_back_unknown);
@@ -309,5 +418,9 @@ int main()
     RUN(pending_propagates_and_skips_icon_slots);
     RUN(conf_weights_importance);
     RUN(merged_level_jump_repulses_onset);
+    RUN(unknown_promotes_in_place);
+    RUN(stereo_left_right_only_avoids_mirror);
+    RUN(important_only_filters_low_priority);
+    RUN(palette_and_icons_complete);
     return g_failures;
 }

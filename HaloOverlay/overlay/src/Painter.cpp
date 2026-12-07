@@ -63,10 +63,22 @@ Rgba Desaturate(const Rgba& c, float saturation, float value = 1.0f)
     return {r + m, g + m, b + m, c.a};
 }
 
-Rgba ColorOf(const std::string& cls)
+Rgba ColorOf(const std::string& cls, Palette palette = Palette::Default)
 {
-    const ClassStyle& style = StyleOf(cls);
+    const ClassStyle style = StyleOf(cls, palette);
     return {style.r, style.g, style.b, 1.0f};
+}
+
+Rgba StyledColorOf(const Mark& mark, Palette palette)
+{
+    Rgba base = ColorOf(mark.cls, palette);
+    if (mark.muffled > 0.35f)
+    {
+        // Match the in-game UE occlusion grey-out cue when high frequencies above 1.5 kHz are attenuated.
+        const float t = SmoothStep(0.35f, 0.85f, mark.muffled);
+        base = Desaturate(base, Lerp(1.0f, 0.28f, t), Lerp(1.0f, 0.80f, t));
+    }
+    return base;
 }
 
 float ThreatOf(const Mark& mark) { return std::clamp(StyleOf(mark.cls).baseImportance, 0.0f, 1.0f); }
@@ -118,6 +130,11 @@ std::wstring DisplayName(const std::string& cls)
 D2D1_POINT_2F P(Vec2 v) { return D2D1::Point2F(static_cast<float>(v.x), static_cast<float>(v.y)); }
 }
 
+std::wstring RangeRingLabel(float meters, bool openEnded)
+{
+    return std::to_wstring(static_cast<int>(meters)) + (openEnded ? L"m+" : L"m");
+}
+
 Painter::Painter(ID2D1RenderTarget* target, IWICImagingFactory* wic, const std::filesystem::path& iconsDir) : rt_(target)
 {
     if (!rt_) { return; }
@@ -138,20 +155,21 @@ Painter::Painter(ID2D1RenderTarget* target, IWICImagingFactory* wic, const std::
 
     if (!wic) { return; }
     // The team's icons, same names as IconFor in SoundHaloWidget.cpp; missing files fall back to the wave glyph.
-    for (const wchar_t* name : {L"Bullet", L"Door", L"Footprint", L"GlassBreak", L"Grenade", L"Throw", L"Wheel"})
+    for (const wchar_t* name : {L"Airplane", L"Bullet", L"Dog", L"Door", L"Fire", L"Footprint", L"GlassBreak",
+                                L"Grenade", L"Impact", L"Item", L"Reload", L"Throw", L"Unknown", L"Voice", L"Wheel"})
     {
-        ComPtr<IWICBitmapDecoder> decoder;
-        ComPtr<IWICBitmapFrameDecode> frame;
-        ComPtr<IWICFormatConverter> converter;
-        ComPtr<ID2D1Bitmap> bitmap;
-        const std::wstring path = (iconsDir / (std::wstring(name) + L".png")).wstring();
-        if (FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, &decoder)) ||
-            FAILED(decoder->GetFrame(0, &frame)) || FAILED(wic->CreateFormatConverter(&converter)) ||
-            FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
-                WICBitmapPaletteTypeCustom)) ||
-            FAILED(rt_->CreateBitmapFromWicBitmap(converter.Get(), nullptr, &bitmap))) { continue; }
-        icons_[name] = bitmap;
-    }
+            ComPtr<IWICBitmapDecoder> decoder;
+            ComPtr<IWICBitmapFrameDecode> frame;
+            ComPtr<IWICFormatConverter> converter;
+            ComPtr<ID2D1Bitmap> bitmap;
+            const std::wstring path = (iconsDir / (std::wstring(name) + L".png")).wstring();
+            if (FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, &decoder)) ||
+                FAILED(decoder->GetFrame(0, &frame)) || FAILED(wic->CreateFormatConverter(&converter)) ||
+                FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
+                    WICBitmapPaletteTypeCustom)) ||
+                FAILED(rt_->CreateBitmapFromWicBitmap(converter.Get(), nullptr, &bitmap))) { continue; }
+            icons_[name] = bitmap;
+        }
 }
 
 void Painter::Line(Vec2 a, Vec2 b, float width, const Rgba& c, bool round)
@@ -216,11 +234,10 @@ void Painter::FillQuad(const Vec2 quad[4], const Rgba& color)
 ComPtr<ID2D1PathGeometry> Painter::CreateLoopGeometry(const std::vector<Vec2>& outer, const std::vector<Vec2>& inner,
     const std::vector<float>& alpha, bool filled, float alphaScale, float& outAlpha) const
 {
-    // Segment i joins point i and i+1; runs of visible segments (dashed rings have gaps) become figures.
-    const size_t count = alpha.size();
     float sum = 0.0f;
+    const size_t count = alpha.size();
     size_t visible = 0;
-    size_t start = count; // a visible segment whose predecessor is hidden
+    size_t start = count;
     for (size_t i = 0; i < count; ++i)
     {
         if (alpha[i] <= 0.0f) { continue; }
@@ -521,8 +538,10 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
             const float weight = SmoothStep(0.0f, 1.0f, std::clamp(1.0f - delta / 40.0f, 0.0f, 1.0f)) * mark.alpha *
                 (static_cast<int>(s) == nearest ? 1.0f : 0.75f) * HorizontalShare(mark) * HorizontalShare(mark);
             if (weight <= 0.0f) { continue; }
-            const float threat = mark.pending ? 0.35f : ThreatOf(mark);
-            const Rgba markColor = mark.pending ? Rgba{0.85f, 0.95f, 1.0f, 1.0f} : ColorOf(mark.cls);
+            const float threat = (mark.pending || mark.stage == EventStage::Direction || mark.cls == "Unknown")
+                ? 0.35f : ThreatOf(mark);
+            const Rgba markColor = (mark.pending || mark.stage == EventStage::Direction || mark.cls == "Unknown")
+                ? Rgba{0.85f, 0.95f, 1.0f, 1.0f} : StyledColorOf(mark, params.palette);
             color = Lerp(color, markColor, std::min(1.0f, weight * Lerp(1.0f, 1.8f, threat)));
             bulge = std::max(bulge, weight * LevelOf(mark) * (0.4f + 0.6f * PulseOf(mark)) * Lerp(0.6f, 1.3f, threat));
         }
@@ -551,7 +570,7 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
             base + (lift * -0.5 + side * 0.866) * width, base + (lift * -0.5 - side * 0.866) * width};
         const Vec3 centroid = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25;
         static constexpr int kFaces[4][3] = {{0, 1, 2}, {0, 2, 3}, {0, 3, 1}, {1, 3, 2}};
-        const Rgba color = ColorOf(mark.cls);
+        const Rgba color = StyledColorOf(mark, params.palette);
         for (const auto& f : kFaces)
         {
             const Vec3 a = corners[f[0]], b = corners[f[1]], c = corners[f[2]];
@@ -679,17 +698,22 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         const float pixels = kIconSize * pixelScale * Lerp(0.85f, 1.25f, threat) * Lerp(0.9f, 1.1f, closeness) * Lerp(0.75f, 1.0f, mark.alpha);
         // Opaque while new to catch the eye, then see-through so it never hides an opponent.
         const float settled = SmoothStep(kOnsetWaveSeconds, kOnsetWaveSeconds + 0.5f, mark.onsetAge);
-        const Rgba color = WithAlpha(ColorOf(mark.cls), mark.alpha * Lerp(1.0f, kIconOpacity, settled));
+        const Rgba color = WithAlpha(StyledColorOf(mark, params.palette), mark.alpha * Lerp(1.0f, kIconOpacity, settled));
         std::wstring distance = mark.distM ? std::to_wstring(static_cast<int>(std::lround(*mark.distM))) + L"m" : L"?m";
         if (mark.distM && mark.elevM && std::fabs(*mark.elevM) >= kVerticalThresholdMeters)
         {
             distance = std::to_wstring(static_cast<int>(std::lround(HorizontalMeters(mark)))) + L"m " +
                 (*mark.elevM > 0.0f ? L"↑" : L"↓") + std::to_wstring(static_cast<int>(std::lround(std::fabs(*mark.elevM)))) + L"m";
         }
+        else if (mark.muffled >= 0.5f)
+        {
+            distance += L" (Muffled)";
+        }
         MarkerLayout item;
         item.anchor = markerAnchor(mark.az, closeness);
         item.iconRadius = 0.84f * pixels;
-        Marker marker{&mark, pixels, color, closeness, DisplayName(mark.cls), distance};
+        const std::wstring name = mark.stage == EventStage::Direction || mark.cls == "Unknown" ? L"Sound" : DisplayName(mark.cls);
+        Marker marker{&mark, pixels, color, closeness, name, distance};
         if (params.labels && small_ && number_)
         {
             marker.nameLayout = MakeTextLayout(marker.name, small_.Get(), marker.nameSize);
@@ -739,7 +763,7 @@ void Painter::Paint(const std::vector<Mark>& marks, const PaintParams& params)
         Disc(pos, 0.68f * p, WithAlpha(Lerp(marker.color, Rgba{1, 1, 1, 1}, 0.25f), a));
 
         const Rgba glyph{0.05f, 0.06f, 0.09f, a};
-        const wchar_t* icon = StyleOf(mark.cls).icon;
+        const wchar_t* icon = IconFor(mark.cls, params.vehicleIcon);
         const auto bitmap = icon ? icons_.find(icon) : icons_.end();
         if (icon && std::wstring(icon) == L"!")
         {

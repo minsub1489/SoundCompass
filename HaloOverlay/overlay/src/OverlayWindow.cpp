@@ -78,7 +78,10 @@ LRESULT CALLBACK OverlayWindow::WindowProc(HWND hwnd, UINT message, WPARAM wpara
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
     case WM_NCHITTEST: return HTTRANSPARENT;
     case WM_DPICHANGED:
-        if (self) { self->displayChanged_ = true; }
+        if (self && lparam)
+        {
+            self->ResizeToRect(*reinterpret_cast<const RECT*>(lparam));
+        }
         return 0;
     case WM_DISPLAYCHANGE:
         if (self) { self->displayChanged_ = true; }
@@ -96,7 +99,7 @@ bool OverlayWindow::Create(int monitor)
     monitorIndex_ = monitor;
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc{sizeof(wc)};
-    wc.lpfnWndProc = WindowProc;
+    wc.lpfnWndProc = &OverlayWindow::WindowProc;
     wc.hInstance = instance;
     wc.lpszClassName = L"SoundCompassHaloOverlay";
     RegisterClassExW(&wc);
@@ -240,10 +243,9 @@ bool OverlayWindow::ConsumeDisplayChange()
     return changed;
 }
 
-OverlayWindow::SyncStatus OverlayWindow::ResizeToMonitor()
+OverlayWindow::SyncStatus OverlayWindow::ResizeToRect(const RECT& rect)
 {
     if (!hwnd_ || !swapChain_ || !dc_) { return SyncStatus::Failed; }
-    const RECT rect = MonitorRect(monitorIndex_);
     const UINT newW = static_cast<UINT>(std::max<LONG>(1, rect.right - rect.left));
     const UINT newH = static_cast<UINT>(std::max<LONG>(1, rect.bottom - rect.top));
     SetWindowPos(hwnd_, HWND_TOPMOST, rect.left, rect.top, static_cast<int>(newW), static_cast<int>(newH),
@@ -260,6 +262,11 @@ OverlayWindow::SyncStatus OverlayWindow::ResizeToMonitor()
         return RecreateResources() ? SyncStatus::Recreated : SyncStatus::Failed;
     }
     return SyncStatus::Ok;
+}
+
+OverlayWindow::SyncStatus OverlayWindow::ResizeToMonitor()
+{
+    return ResizeToRect(MonitorRect(monitorIndex_));
 }
 
 ID2D1DeviceContext* OverlayWindow::Begin()

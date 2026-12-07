@@ -111,10 +111,16 @@ export function createAudio({ output }) {
     const gain = new GainNode(ctx, { gain: SOUNDS[id].gain });
     src.connect(gain);
     if (is71) {
+      // Diffuse ambient/BGM beds evenly around left (FL/SL/BL) and right (FR/SR/BR) speakers so
+      // 7.1 energy-vector analyzers (HaloOverlay) do not get pulled toward a fake front (0 deg) peak.
       const split = ctx.createChannelSplitter(2);
+      const diffuseGainL = new GainNode(ctx, { gain: 1 / Math.sqrt(3) });
+      const diffuseGainR = new GainNode(ctx, { gain: 1 / Math.sqrt(3) });
       gain.connect(split);
-      split.connect(merger, 0, 0);
-      split.connect(merger, 1, 1);
+      split.connect(diffuseGainL, 0);
+      split.connect(diffuseGainR, 1);
+      for (const ch of [0, 4, 6]) diffuseGainL.connect(merger, 0, ch); // FL, BL, SL
+      for (const ch of [1, 5, 7]) diffuseGainR.connect(merger, 0, ch); // FR, BR, SR
     } else gain.connect(master);
     src.start();
   }
@@ -132,5 +138,9 @@ export function createAudio({ output }) {
     }
   }
 
-  return { ctx, load, resume, setListener, playAt, startBed, update, get voiceCount() { return voices.size; } };
+  function listenerState() {
+    return { pos: [...listener.pos], fwd: [...listener.fwd], right: [...listener.right] };
+  }
+
+  return { ctx, load, resume, setListener, listenerState, playAt, startBed, update, get voiceCount() { return voices.size; } };
 }

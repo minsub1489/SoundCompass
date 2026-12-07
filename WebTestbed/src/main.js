@@ -4,7 +4,7 @@ import { FIXED_DT, MAX_STEPS_PER_FRAME, MIN_CRATE_DIST_M } from './config.js';
 import { stepCount } from './fixedStep.js';
 import { createRng } from './rng.js';
 import { Round } from './round.js';
-import { downloadCsv } from './results.js';
+import { downloadCsv, downloadEventsJsonl } from './results.js';
 import { initialCrateIndices, nextCrateIndex } from './spawn.js';
 import { createPhysics } from './physics.js';
 import { buildMap } from './maps/build.js';
@@ -65,14 +65,25 @@ async function run(map) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 300);
   const physics = createPhysics(RAPIER);
-  const onSound = (id, pos) => audio.playAt(id, pos);
+  let round = null, player = null, bots = null, starting = false;
+  const isBlocked = (from, to) => physics.raycast(from, to, { staticOnly: true }).hit;
+  const onSound = (id, pos) => {
+    audio.playAt(id, pos);
+    if (round && !round.finished) {
+      const p = typeof pos === 'function' ? pos() : pos;
+      const l = audio.listenerState();
+      const rel = [p[0] - l.pos[0], p[1] - l.pos[1], p[2] - l.pos[2]];
+      const az = (Math.atan2(rel[0] * l.right[0] + rel[2] * l.right[2], rel[0] * l.fwd[0] + rel[2] * l.fwd[2]) * 180) / Math.PI;
+      const distM = Math.hypot(rel[0], rel[1], rel[2]);
+      const occluded = isBlocked(l.pos, [p[0], p[1] + 0.5, p[2]]);
+      round.recordSoundEvent({ soundId: id, az, distM, elevM: rel[1], occluded });
+    }
+  };
   const built = buildMap(map, { scene, physics, onSound });
   physics.step(); // ray queries only see colliders after the first step
   const navReady = buildNav(built.navMeshes);
   const pickUpCrate = createCrates(scene, map, createRng(map.seed));
   const input = createInput(canvas);
-  const isBlocked = (from, to) => physics.raycast(from, to, { staticOnly: true }).hit;
-  let round = null, player = null, bots = null, starting = false;
   let accumulator = 0, finished = false;
 
   const resize = () => {
@@ -160,7 +171,11 @@ async function run(map) {
         finished = true;
         document.exitPointerLock();
         downloadCsv(round);
-        ui.showResults(round, { onNext: () => { location.search = ''; }, onSave: () => downloadCsv(round) });
+        ui.showResults(round, {
+          onNext: () => { location.search = ''; },
+          onSave: () => downloadCsv(round),
+          onSaveEvents: () => downloadEventsJsonl(round),
+        });
       }
     } else if (!round) {
       camera.position.set(map.playerSpawn[0], 12, map.playerSpawn[2] - 10);

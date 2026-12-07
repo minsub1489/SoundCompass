@@ -45,13 +45,18 @@ class OnsetGate:
         self.history = deque(maxlen=maxlen)
         self._stft_history: deque[np.ndarray] = deque(maxlen=maxlen)
         self._bg_sr: int | None = None
+        self.last_rise_db: float = 0.0
 
-    def update(self, window: np.ndarray, sr: int) -> bool:
+    def update_rise(self, window: np.ndarray, sr: int) -> tuple[bool, float]:
         hop = window[-int(round(self.hop_s * sr)):]
         current = band_db(hop, sr, self.n_bands)
-        onset = bool(self.history) and bool(np.any(current - np.median(self.history, axis=0) >= self.rise_db))
+        if self.history:
+            rise = float(np.max(current - np.median(self.history, axis=0)))
+            onset = rise >= self.rise_db
+        else:
+            rise, onset = 0.0, False
+        self.last_rise_db = rise
         self.history.append(current)
-
         hop_mono = np.asarray(hop.mean(axis=1) if hop.ndim == 2 else hop, dtype=np.float32)
         nperseg = _stft_nperseg(sr)
         if len(hop_mono) < nperseg:
@@ -62,7 +67,10 @@ class OnsetGate:
             self._stft_history.clear()
             self._bg_sr = sr
         self._stft_history.append(hop_power)
-        return onset
+        return onset, rise
+
+    def update(self, window: np.ndarray, sr: int) -> bool:
+        return self.update_rise(window, sr)[0]
 
     def background_spectrum(self) -> np.ndarray | None:
         """Rolling per-bin STFT power median over background_s, or None until >= 5 hops accumulate."""
@@ -72,8 +80,17 @@ class OnsetGate:
 
 
 class ClassGate:
-    def __init__(self, thresholds: dict[str, float] | None = None, default: float = 0.3):
+    def __init__(self, thresholds: dict[str, float] | None = None, default: float = 0.3,
+                 maintain_ratio: float = 1.0):
         self.thresholds, self.default = dict(thresholds or {}), default
+        self.maintain_ratio = float(np.clip(maintain_ratio, 0.1, 1.0))
+
+    def threshold_for(self, cls: str) -> float:
+        return self.thresholds.get(cls, self.default)
 
     def passes(self, cls: str, score: float) -> bool:
-        return score >= self.thresholds.get(cls, self.default)
+        return score >= self.threshold_for(cls)
+
+    def passes_tracked(self, cls: str, score: float) -> bool:
+        """Lower hysteresis floor for an already-tracked class so brief score dips do not split a track."""
+        return score >= self.threshold_for(cls) * self.maintain_ratio

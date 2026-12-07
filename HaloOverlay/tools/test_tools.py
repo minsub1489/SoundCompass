@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import launcher  # noqa: E402
 import record  # noqa: E402
 import replay  # noqa: E402
 
@@ -73,6 +74,16 @@ class ToolsTest(unittest.TestCase):
         for bad in (0.0, -1.0):
             with self.assertRaises(ValueError):
                 replay.replay(path, [47854], speed=bad)
+
+    def test_launcher_commands(self):
+        args = launcher.parse_args(["--direction-first", "--hop", "0.05", "--analyzer-only",
+                                    "--record", str(self.dir / "sess.jsonl")])
+        cmds = dict((name, cmd) for name, cmd, _ in launcher.build_commands(args))
+        self.assertIn("recorder", cmds)
+        self.assertIn("analyzer", cmds)
+        self.assertIn("--direction-first", cmds["analyzer"])
+        self.assertIn("47800,47801", cmds["analyzer"])
+        self.assertNotIn("overlay", cmds)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <wincodec.h>
 #include <timeapi.h>
@@ -17,7 +18,7 @@
 
 namespace
 {
-enum HotkeyId { kLabels = 1, kQuit = 2 };
+enum HotkeyId { kLabels = 1, kQuit = 2, kToggle = 3, kMode = 4 };
 
 struct CoInitGuard
 {
@@ -105,6 +106,15 @@ struct Stats
         udpMax = std::max(udpMax, udpSeconds);
     }
 
+    void Flush(double now)
+    {
+        if (frames == 0) { return; }
+        std::ofstream(ExeDir() / "halo_stats.log", std::ios::app) << "fps=" << frames / (now - start)
+            << " paint_ms_mean=" << 1000.0 * paintSum / frames << " paint_ms_max=" << 1000.0 * paintMax << "\n";
+        frames = 0;
+        paintSum = paintMax = 0.0;
+    }
+
     void Frame(double now, double paintSeconds)
     {
         if (!on) { return; }
@@ -122,15 +132,80 @@ struct Stats
     }
 };
 
-/** Exit code 0 when the window has every overlay style and did not take the foreground. */
-int SelfTestWindow(const halo::Config& config)
+/**
+ * `--selftest-window --stats`: 180 frames of a fixed four-sound scene on the real swap chain, logged in the
+ * same halo_stats.log format as a normal run. This is how PERF_KO.md measures paint CPU without leaving an
+ * unattended overlay on screen.
+ */
+void PaintBenchmark(halo::OverlayWindow& window, const halo::Config& config)
+{
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(com) && com != RPC_E_CHANGED_MODE) { return; }
+    {
+        Microsoft::WRL::ComPtr<IWICImagingFactory> wic;
+        if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) && wic)
+        {
+            halo::Painter painter(window.Begin(), wic.Get(), ExeDir() / "icons");
+            window.End();
+            std::vector<halo::Mark> marks;
+            const char* classes[] = {"Gunshot", "Footstep", "Door", "Explosion"};
+            for (int i = 0; i < 4; ++i)
+            {
+                halo::Mark mark;
+                mark.cls = classes[i];
+                mark.az = -120.0f + 80.0f * i;
+                mark.distM = 4.0f + 9.0f * i;
+                mark.alpha = 0.9f;
+                mark.importance = 0.5f + 0.1f * i;
+                mark.marker = true;
+                mark.onsetAge = 2.0f;
+                mark.trail.Observe(0.7f, 0.0, 0.0f, 0.6f, 0.8f);
+                marks.push_back(mark);
+            }
+            halo::PaintParams params;
+            params.sizePixels = window.SizePixels();
+            params.pitchDegrees = config.viewPitchDegrees;
+            params.vehicleIcon = config.vehicleIcon;
+            params.dpiScale = static_cast<float>(GetDpiForWindow(window.Hwnd())) / 96.0f;
+            Stats stats;
+            stats.on = true;
+            for (int frame = 0; frame < 180; ++frame)
+            {
+                const double now = Now();
+                window.Begin();
+                const double paintStart = Now();
+                painter.Paint(marks, params);
+                const double paintSeconds = Now() - paintStart;
+                window.End();
+                stats.Frame(now, paintSeconds);
+            }
+            stats.Flush(Now());
+        }
+    }
+    if (SUCCEEDED(com)) { CoUninitialize(); }
+}
+
+/** Exit code 0 when the window has every overlay style, resizes and did not take the foreground. */
+int SelfTestWindow(const halo::Config& config, bool stats)
 {
     halo::OverlayWindow window;
     if (!window.Create(config.monitor)) { return 1; }
     if (!window.Begin() || window.End() != halo::OverlayWindow::EndStatus::Ok) { return 1; }
     const auto style = static_cast<DWORD>(GetWindowLongPtrW(window.Hwnd(), GWL_EXSTYLE));
     const bool styled = (style & halo::OverlayWindow::kExStyle) == halo::OverlayWindow::kExStyle;
-    return styled && GetForegroundWindow() != window.Hwnd() ? 0 : 1;
+    if (stats) { PaintBenchmark(window, config); }
+
+    // Same path a DPI change takes: the suggested rect arrives through WM_DPICHANGED and the buffers rebuild.
+    const halo::Vec2 before = window.SizePixels();
+    const UINT targetWidth = static_cast<UINT>(before.x) / 2;
+    const UINT targetHeight = static_cast<UINT>(before.y) / 2;
+    RECT suggested{0, 0, static_cast<LONG>(targetWidth), static_cast<LONG>(targetHeight)};
+    SendMessageW(window.Hwnd(), WM_DPICHANGED, MAKELPARAM(96, 96), reinterpret_cast<LPARAM>(&suggested));
+    const halo::Vec2 after = window.SizePixels();
+    const bool resized = after.x == targetWidth && after.y == targetHeight;
+    window.Begin();
+    window.End();
+    return styled && resized && GetForegroundWindow() != window.Hwnd() ? 0 : 1;
 }
 }
 
@@ -138,9 +213,18 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
 {
     // Physical pixels: the overlay must cover the monitor exactly and stay sharp at any scaling.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    std::string configProblems;
     const std::filesystem::path exeDir = ExeDir();
-    const halo::Config config = halo::LoadConfig(exeDir / "halo_overlay.json");
-    if (std::wstring(commandLine).find(L"--selftest-window") != std::wstring::npos) { return SelfTestWindow(config); }
+    const halo::Config config = halo::LoadConfig(exeDir / "halo_overlay.json", &configProblems);
+    const std::wstring arguments(commandLine);
+    const bool statsOn = arguments.find(L"--stats") != std::wstring::npos;
+    if (arguments.find(L"--selftest-window") != std::wstring::npos) { return SelfTestWindow(config, statsOn); }
+    if (!configProblems.empty())
+    {
+        const std::wstring text(configProblems.begin(), configProblems.end());
+        MessageBoxW(nullptr, (L"The overlay config was corrected:\n\n" + text).c_str(), L"SoundCompass Halo",
+            MB_ICONWARNING);
+    }
 
     halo::UdpReceiver receiver(config.port);
     if (!receiver.Ok())
@@ -167,12 +251,25 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     {
         OutputDebugStringA(("HaloOverlay: labels hotkey " + config.labelsHotkey + " unavailable, continuing without it\n").c_str());
     }
+    if (!halo::RegisterHotkeyText(window.Hwnd(), kToggle, config.toggleHotkey))
+    {
+        OutputDebugStringA(("HaloOverlay: toggle hotkey " + config.toggleHotkey + " unavailable, continuing without it\n").c_str());
+    }
+    if (!halo::RegisterHotkeyText(window.Hwnd(), kMode, config.modeHotkey))
+    {
+        OutputDebugStringA(("HaloOverlay: mode hotkey " + config.modeHotkey + " unavailable, continuing without it\n").c_str());
+    }
     Stats stats;
-    stats.on = std::wstring(commandLine).find(L"--stats") != std::wstring::npos;
+    stats.on = statsOn;
 
     CoInitGuard coInit;
     Microsoft::WRL::ComPtr<IWICImagingFactory> wic;
-    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic));
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) || !wic)
+    {
+        MessageBoxW(nullptr, L"Windows Imaging Component is unavailable; cannot load the halo icons.",
+            L"SoundCompass Halo", MB_ICONERROR);
+        return 1;
+    }
 
     const std::filesystem::path iconsDir = exeDir / "icons";
     std::unique_ptr<halo::Painter> painter;
@@ -190,7 +287,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
         MessageBoxW(nullptr, L"Cannot initialize Direct2D / DirectWrite resources.", L"SoundCompass Halo", MB_ICONERROR);
         return 1;
     }
-
     halo::PaintParams params;
     const auto refreshMetrics = [&]()
     {
@@ -199,12 +295,18 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     };
     refreshMetrics();
     params.pitchDegrees = config.viewPitchDegrees;
+    params.vehicleIcon = config.vehicleIcon;
+    params.palette = config.palette;
 
     halo::SceneConfig sceneConfig;
     sceneConfig.srcFilter = config.src;
     sceneConfig.maxMarkers = config.maxMarkers;
+    sceneConfig.stereoMode = config.stereoMode;
+    sceneConfig.importantOnly = config.importantOnly;
+    sceneConfig.minImportance = config.minImportance;
     halo::Scene scene(sceneConfig);
     bool labels = false;
+    bool visible = true;
     bool drawnIdle = false;
     bool frameSlotReady = (window.FrameLatencyHandle() == nullptr);
     bool hasPendingUdp = false;
@@ -217,9 +319,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
         {
-            if (msg.message == WM_QUIT) { return 0; }
+            if (msg.message == WM_QUIT)
+            {
+                return 0;
+            }
             if (msg.message == WM_HOTKEY && msg.wParam == kQuit) { DestroyWindow(window.Hwnd()); }
             if (msg.message == WM_HOTKEY && msg.wParam == kLabels) { labels = !labels; drawnIdle = false; }
+            if (msg.message == WM_HOTKEY && msg.wParam == kToggle) { visible = !visible; drawnIdle = false; }
+            if (msg.message == WM_HOTKEY && msg.wParam == kMode) { scene.SetImportantOnly(!scene.ImportantOnly()); drawnIdle = false; }
             DispatchMessageW(&msg);
         }
         if (window.ConsumeDisplayChange())
@@ -249,8 +356,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
         {
             if (auto message = halo::ParseMessage(datagram)) { scene.Apply(*message, now); }
         }
+        // Drop tracks whose fade ended even when the sender has gone quiet.
+        scene.Tick(now);
 
-        const bool idle = scene.Idle(now);
+        const bool idle = !visible || scene.Idle(now);
+        // DPI changes and monitor resizes arrive asynchronously: re-read both every frame.
+        params.sizePixels = window.SizePixels();
+        params.dpiScale = static_cast<float>(GetDpiForWindow(window.Hwnd())) / 96.0f;
         const double sinceFrame = now - lastFrame;
         if ((!idle || !drawnIdle) && (!frameSlotReady || sinceFrame < kFramePeriod))
         {
@@ -278,7 +390,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
                 continue;
             }
             const double paintStart = Now();
-            painter->Paint(scene.Snapshot(now), params);
+            if (visible) { painter->Paint(scene.Snapshot(now), params); }
             const double paintSeconds = Now() - paintStart;
             const auto endStatus = window.End();
             if (endStatus != halo::OverlayWindow::EndStatus::Ok)

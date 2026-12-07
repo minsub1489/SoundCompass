@@ -78,6 +78,25 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(r["dist_bin_acc"], 1.0)
         self.assertAlmostEqual(r["per_class"]["Door"]["f1"], 2.0 / 3.0)
 
+    def test_dist_bin_precision_and_two_stage_promotion(self):
+        truth_ev = {**ev(1, "Footstep", 45), "dist_bin": "near"}
+        dir_ev = {**ev(10, "Unknown", 42), "stage": "direction"}
+        cls_ev = {**ev(10, "Footstep", 44), "stage": "classified", "dist_bin": "near"}
+        extra_fp = ev(11, "Gunshot", -90)
+        records = [
+            rec(1.00, "webtestbed", [truth_ev]),
+            rec(1.04, "model", [dir_ev]),
+            rec(1.22, "model", [cls_ev, extra_fp]),
+        ]
+        r = compare(records, truth_src="webtestbed")
+        self.assertEqual(r["recall"], 1.0)
+        self.assertAlmostEqual(r["precision"], 0.5)
+        self.assertEqual(r["class_acc"], 1.0)
+        self.assertEqual(r["dist_bin_acc"], 1.0)
+        self.assertAlmostEqual(r["direction_latency_ms_median"], 40.0)
+        self.assertAlmostEqual(r["latency_ms_median"], 220.0)
+        self.assertEqual(r["per_class"]["Footstep"]["correct"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

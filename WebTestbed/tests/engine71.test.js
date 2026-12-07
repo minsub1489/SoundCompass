@@ -52,4 +52,17 @@ describe('7.1 voice start', () => {
     expect(speakers.find(s => s.ch === SPEAKER_ORDER_71.indexOf('FC')).node.gain.value).toBeCloseTo(1);
     expect(dist.gain.value).toBeCloseTo(inverseDistanceGain(5));
   });
+
+  it('7.1 배경음(startBed)은 정면 편향 없이 좌/우 서라운드 6채널에 균등 분산한다', async () => {
+    const { createAudio } = await import('../src/audio/engine.js');
+    const audio = createAudio({ output: '7.1' });
+    await audio.load();
+    await audio.resume();
+    const before = nodes.length;
+    audio.startBed('bgm_urban');
+    const bedNodes = nodes.slice(before);
+    const merger = audio.ctx.merger;
+    const chs = bedNodes.flatMap(n => n.links.filter(l => l.node === merger).map(l => l.input)).sort((a, b) => a - b);
+    expect(chs).toEqual([0, 1, 4, 5, 6, 7]); // FL, FR, BL, BR, SL, SR
+  });
 });

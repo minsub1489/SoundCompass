@@ -48,6 +48,7 @@ export function createBots({ scene, physics, nav, map, player, round, camera, su
       yaw: Math.atan2(-(first[0] - spec.spawn[0]), -(first[2] - spec.spawn[2])) || 0,
       vy: 0, grounded: true, time: 0, stepTimer: 0, wasReloading: false, flash: 0,
       path: [], pathTarget: null, repath: 0, heardShotAt: null, pending: [],
+      pendingOrientAt: null, inGraceEngagement: false, hurtPlayerAfterGrace: false,
     };
     byCollider.set(character.collider.handle, bot);
     return bot;
@@ -84,12 +85,48 @@ export function createBots({ scene, physics, nav, map, player, round, camera, su
     return len(sub(c, head)) <= WHIZ_M ? c : null;
   }
 
+  // True when the player's horizontal look direction points within maxDeg of target position p.
+  function playerFacing(p, maxDeg = 30) {
+    const e = camera.matrixWorld.elements;
+    const fwdX = -e[8], fwdZ = -e[10];
+    const hl = Math.hypot(fwdX, fwdZ) || 1;
+    const dx = p[0] - camera.position.x, dz = p[2] - camera.position.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    const cos = (fwdX * dx + fwdZ * dz) / (hl * dl);
+    return cos >= Math.cos((maxDeg * Math.PI) / 180);
+  }
+
+  function noteAudibleCue(bot) {
+    const p = pos(bot);
+    if (bot.pendingOrientAt === null && !playerFacing(p, 35)) {
+      bot.pendingOrientAt = round.elapsedS;
+    }
+  }
+
+  function finishGraceEngagement(bot, survived) {
+    if (!bot.inGraceEngagement) return;
+    if (survived && !bot.hurtPlayerAfterGrace) round.addGraceSurvived();
+    bot.inGraceEngagement = false;
+    bot.hurtPlayerAfterGrace = false;
+  }
+
   function fire(bot, distance, lethal) {
     const p = pos(bot), pp = player.position;
+    noteAudibleCue(bot);
+    if (!lethal && !bot.inGraceEngagement) {
+      bot.inGraceEngagement = true;
+      bot.hurtPlayerAfterGrace = false;
+      round.addGraceEngagement();
+    }
     if (bot.def.magSize === 0) {
       bot.model.swing();
       onSound(bot.def.fireSound, add(p, CHEST));
-      if (lethal && distance <= bot.def.rangeM) { player.takeDamage(bot.def.damage, p); onSound('knife_hit', add(pp, CHEST)); }
+      if (lethal && distance <= bot.def.rangeM) {
+        bot.hurtPlayerAfterGrace = true;
+        finishGraceEngagement(bot, false);
+        player.takeDamage(bot.def.damage, p);
+        onSound('knife_hit', add(pp, CHEST));
+      }
       return;
     }
     const muzzle = add(p, MUZZLE);
@@ -112,6 +149,8 @@ export function createBots({ scene, physics, nav, map, player, round, camera, su
     if (lethal && hitPlayer) {
       // Shotgun damage falls off linearly to 30% at the end of its range.
       const falloff = bot.def.id === 'shotgun' ? 1 - 0.7 * Math.min(1, distance / bot.def.rangeM) : 1;
+      bot.hurtPlayerAfterGrace = true;
+      finishGraceEngagement(bot, false);
       player.takeDamage(Math.round(bot.def.damage * falloff), p);
     }
   }
@@ -137,7 +176,10 @@ export function createBots({ scene, physics, nav, map, player, round, camera, su
     const i = chooseRespawnIndex(map.respawnPoints, player.position, visibleToPlayer, MIN_RESPAWN_DIST_M, others);
     bot.character.teleport(map.respawnPoints[i]);
     bot.character.setEnabled(true);
-    Object.assign(bot, { alive: true, health: BOT_MAX_HEALTH, state: initialBotState(), vy: 0, path: [], pathTarget: null, gun: createGun(bot.def), pending: [] });
+    Object.assign(bot, {
+      alive: true, health: BOT_MAX_HEALTH, state: initialBotState(), vy: 0, path: [], pathTarget: null,
+      gun: createGun(bot.def), pending: [], pendingOrientAt: null, inGraceEngagement: false, hurtPlayerAfterGrace: false,
+    });
     bot.mesh.visible = true;
   }
 
@@ -150,6 +192,16 @@ export function createBots({ scene, physics, nav, map, player, round, camera, su
     const per = perceive(bot);
     const d = decideBot(bot.state, per, bot.def, dt);
     bot.state = d.state;
+    if (bot.state.mode === 'patrol' && bot.inGraceEngagement) finishGraceEngagement(bot, true);
+    if (bot.pendingOrientAt !== null) {
+      const elapsedMs = (round.elapsedS - bot.pendingOrientAt) * 1000;
+      if (playerFacing(pos(bot), 30)) {
+        round.recordOrient(elapsedMs);
+        bot.pendingOrientAt = null;
+      } else if (elapsedMs > 10000) {
+        bot.pendingOrientAt = null;
+      }
+    }
     const [dx, dz] = steer(bot, d.moveTo, dt);
     const speed = bot.def.id === 'knife' && bot.state.mode !== 'patrol' ? KNIFE_CHASE_SPEED : SPEED[bot.state.mode];
     const moving = dx !== 0 || dz !== 0;
@@ -168,6 +220,7 @@ export function createBots({ scene, physics, nav, map, player, round, camera, su
         bot.stepTimer = 0;
         const p = pos(bot);
         const surface = surfaceAt(physics.raycast([p[0], p[1] + 0.2, p[2]], [p[0], p[1] - 0.5, p[2]], { staticOnly: true }).collider);
+        if (per.distance <= 25) noteAudibleCue(bot);
         onSound(`step_${surface}`, () => pos(bot));
       }
     } else bot.stepTimer = 0;
@@ -205,6 +258,8 @@ export function createBots({ scene, physics, nav, map, player, round, camera, su
       b.health -= damage;
       b.flash = 0.08;
       if (b.health <= 0) {
+        finishGraceEngagement(b, true);
+        b.pendingOrientAt = null;
         b.alive = false;
         b.respawnTimer = BOT_RESPAWN_SECONDS;
         b.character.setEnabled(false);
