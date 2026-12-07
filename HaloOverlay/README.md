@@ -38,9 +38,26 @@
 - GTX급 이상 GPU를 권장합니다. CUDA가 없으면 CPU로도 동작하지만 추론이 느려집니다.
 - 7.1 출력 장치가 있으면 360° 방위를 쓸 수 있습니다. 스테레오만 있으면 좌우 방위만 믿고 앞뒤는 접어서 표시합니다.
 
+## 한 번에 설치
+
+처음 한 번은 `HaloOverlay/setup_halo.bat`을 실행합니다. Python 3.12 가상 환경과 의존성을 준비하고, CMake로 오버레이를 빌드하고, 첫 분석에 필요한 mn10 백본을 torch 허브 캐시에 미리 받습니다.
+
+```powershell
+HaloOverlay/setup_halo.bat
+```
+
+NVIDIA GPU가 있으면 자동으로 인식해 CUDA 12.6용 PyTorch를 설치합니다. GPU가 없거나 CUDA 빌드 내려받기가 실패하면 CPU용으로 넘어갑니다. 이미 CPU용 PyTorch가 설치돼 있으면 CUDA 빌드로 다시 설치합니다. `--cpu`로 CPU용을 강제하고, `--cuda`로 CUDA 빌드를 강제합니다.
+
+```powershell
+HaloOverlay/setup_halo.bat --cpu
+HaloOverlay/setup_halo.bat --cuda
+```
+
+다시 실행해도 이미 끝난 단계는 건너뜁니다. 의존성만 건너뛰거나 빌드만 건너뛰려면 `--skip-pip`, `--skip-build`, `--skip-model`을 씁니다. 준비물이 갖춰지지 않았으면 어느 단계에서 무엇이 빠졌는지 출력하고 멈춥니다. 설치가 끝나면 `launch_halo.bat`만 실행하면 됩니다. 분석기의 `--device auto`가 CUDA를 먼저 쓰므로, CUDA로 설치했다면 런처에서 따로 지정할 필요가 없습니다.
+
 ## 분석기 설치
 
-저장소 루트에서 가상 환경을 만들고 의존성을 설치합니다.
+`setup_halo.bat`을 쓰지 않고 손으로 설치하려면 저장소 루트에서 가상 환경을 만들고 의존성을 설치합니다.
 
 ```powershell
 py -3.12 -m venv HaloOverlay/analyzer/.venv
