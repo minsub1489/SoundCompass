@@ -6,6 +6,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ctypes
 import os
 import signal
 import subprocess
@@ -17,6 +18,92 @@ ROOT = Path(__file__).resolve().parents[1]
 ANALYZER_DIR = ROOT / "analyzer"
 OVERLAY_EXE = ROOT / "overlay" / "build" / "Release" / "HaloOverlay.exe"
 RECORD_SCRIPT = ROOT / "tools" / "record.py"
+
+# A GUI child such as HaloOverlay.exe survives its console window closing. Holding the children in a
+# job object with KILL_ON_JOB_CLOSE ties them to this launcher instead: when the launcher exits for any
+# reason (console closed, Task Manager, crash), Windows closes the job handle and terminates them too.
+_JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+_JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
+
+
+if sys.platform == "win32":
+    from ctypes import wintypes
+
+    class _JobBasicLimits(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class _JobIoCounters(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_uint64),
+            ("WriteOperationCount", ctypes.c_uint64),
+            ("OtherOperationCount", ctypes.c_uint64),
+            ("ReadTransferCount", ctypes.c_uint64),
+            ("WriteTransferCount", ctypes.c_uint64),
+            ("OtherTransferCount", ctypes.c_uint64),
+        ]
+
+    class _JobExtendedLimits(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", _JobBasicLimits),
+            ("IoInfo", _JobIoCounters),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _kernel32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+    _kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    _kernel32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+    _kernel32.SetInformationJobObject.restype = wintypes.BOOL
+    _kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    _kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    _kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    _kernel32.CloseHandle.restype = wintypes.BOOL
+
+
+def create_job():
+    """Creates the kill-on-close job, or returns None where job objects are unavailable."""
+    if sys.platform != "win32":
+        return None
+    job = _kernel32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    limits = _JobExtendedLimits()
+    limits.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not _kernel32.SetInformationJobObject(job, _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+            ctypes.byref(limits), ctypes.sizeof(limits)):
+        _kernel32.CloseHandle(job)
+        return None
+    return job
+
+
+def assign_to_job(job, proc) -> bool:
+    """Puts a Popen child into the job. Children of that child inherit it too."""
+    if job is None or proc is None:
+        return False
+    if not _kernel32.AssignProcessToJobObject(job, wintypes.HANDLE(proc._handle)):
+        print(f"[launcher] warning: cannot put {proc.pid} in the auto-close job; "
+              f"closing the console may leave it running", file=sys.stderr)
+        return False
+    return True
+
+
+def close_job(job) -> None:
+    """Closing the last handle to the job terminates every process still in it."""
+    if job is not None:
+        _kernel32.CloseHandle(job)
 
 
 def find_python() -> Path:
@@ -102,10 +189,16 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     commands = build_commands(args)
     procs: list[tuple[str, subprocess.Popen]] = []
+    job = create_job()
+    if sys.platform == "win32" and job is None:
+        print("[launcher] warning: could not create the auto-close job; "
+              "closing the console may leave the overlay running", file=sys.stderr)
     try:
         for name, cmd, cwd in commands:
             print(f"[launcher] starting {name}: {' '.join(cmd)}")
-            procs.append((name, subprocess.Popen(cmd, cwd=cwd)))
+            proc = subprocess.Popen(cmd, cwd=cwd)
+            assign_to_job(job, proc)
+            procs.append((name, proc))
         while procs:
             for name, proc in procs:
                 code = proc.poll()
@@ -118,6 +211,8 @@ def main(argv=None) -> int:
         print("\n[launcher] interrupted; shutting down...")
         _terminate_all(procs)
         return 0
+    finally:
+        close_job(job)
     return 0
 
 

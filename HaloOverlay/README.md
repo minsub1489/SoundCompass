@@ -102,6 +102,8 @@ HaloOverlay/overlay/build/Release/HaloOverlay.exe
 
 오버레이는 설정한 모니터 전체를 덮는 투명 창을 만들고, 보이는 소리가 있을 때만 약 60 Hz로 다시 그립니다. 소리가 없으면 빈 링을 한 번 그린 뒤 멈춥니다. 창은 포커스와 입력을 가져가지 않으며 작업 표시줄에도 나타나지 않습니다. 종료는 기본 단축키 `Ctrl+Alt+Q`입니다.
 
+`HaloOverlay/launch_halo.bat`은 분석기·오버레이·선택적 녹화기를 한 창에서 함께 실행합니다. 이 창을 닫거나 런처를 끝내면 자식 프로세스도 함께 종료됩니다(Windows job object, kill-on-close).
+
 | 실행 옵션 | 설명 |
 | --- | --- |
 | `--selftest-window` | 창을 만든 뒤 오버레이 확장 스타일과 포그라운드 미점유를 확인하고 종료 코드 0(통과) 또는 1을 반환합니다. |

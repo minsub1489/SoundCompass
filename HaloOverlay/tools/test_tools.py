@@ -1,5 +1,6 @@
 import json
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -84,6 +85,19 @@ class ToolsTest(unittest.TestCase):
         self.assertIn("--direction-first", cmds["analyzer"])
         self.assertIn("47800,47801", cmds["analyzer"])
         self.assertNotIn("overlay", cmds)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows job objects")
+    def test_closing_job_kills_children(self):
+        job = launcher.create_job()
+        self.assertIsNotNone(job)
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            self.assertTrue(launcher.assign_to_job(job, child),
+                            "the test process may already sit in a non-nestable job")
+        finally:
+            launcher.close_job(job)
+        child.wait(timeout=5)
+        self.assertIsNotNone(child.returncode)
 
 
 if __name__ == "__main__":
