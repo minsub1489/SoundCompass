@@ -1,7 +1,7 @@
 # SoundTest 음원 출처 / Credits
 
 모든 음원은 **CC0 1.0** 또는 **퍼블릭 도메인**입니다. 상업적 사용·수정·재배포에 제약이 없고 표기 의무도 없지만, 추적을 위해 출처를 남깁니다.
-원본 가공(트리밍, 48kHz 변환, 음량 정규화, 루프 구성)은 `Saved/SoundTestSetup/build_audio.py`로 했습니다.
+원본 가공(트리밍, 48kHz 변환, 음량 정규화, 루프 구성)은 `HaloOverlay/training/SoundTestSetup/build_audio.py`로 했습니다.
 
 ## 총소리 (Gunshots)
 
@@ -72,10 +72,10 @@
 |---|---|---|---|
 | SW_Loop_Conversation, SW_Conversation_TwoPeople (앞 73초 발췌, Google NotebookLM으로 생성된 음성) | Street Epistemology Audio Dialogue.wav | Public domain | https://commons.wikimedia.org/wiki/File:Street_Epistemology_Audio_Dialogue.wav |
 
-## 맵 텍스처·소품 (`Content/SoundTest/Art`)
+## 맵 텍스처·소품 (`Game/Content/SoundTest/Art`)
 
 모두 [Poly Haven](https://polyhaven.com)의 **CC0** 에셋입니다. 텍스처는 2K JPG(Diffuse, DirectX Normal, ARM), 모델은 1K glTF를 받았습니다.
-다운로드·임포트·머티리얼·배치 스크립트는 `Saved/SoundTestSetup/art/`에 있습니다.
+다운로드·임포트·머티리얼·배치 스크립트는 `HaloOverlay/training/SoundTestSetup/art/`에 있습니다.
 
 | 용도 | 에셋 | 링크 |
 |---|---|---|

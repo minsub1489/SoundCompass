@@ -6,12 +6,12 @@ ROOT=$(cd "$(dirname "$0")/../../../../.." && pwd)
 UE=${UE_EDITOR:-"/c/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe"}
 SPLIT=$1; SECS=$2
 CAP=${SPLIT^}
-OUT=$ROOT/Saved/ModelEval/diagnosis/surround71/collect_$SPLIT
+OUT=$ROOT/HaloOverlay/training/diagnosis/surround71/collect_$SPLIT
 PY=$ROOT/HaloOverlay/analyzer/.venv/Scripts/python.exe
 mkdir -p "$OUT"
 "$PY" -u "$ROOT/HaloOverlay/tools/record.py" --port 47801 --out "$OUT/session.jsonl" &
 REC=$!
-MSYS_NO_PATHCONV=1 "$UE" "$(cygpath -w "$ROOT/SoundCompass.uproject")" \
+MSYS_NO_PATHCONV=1 "$UE" "$(cygpath -w "$ROOT/Game/SoundCompass.uproject")" \
   /Game/Scratch/Lvl_Collect_$CAP -game -windowed -ResX=960 -ResY=540 -nosplash "-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0" \
   "-ExecCmds=SoundCompass.ExternalOverlay 1,SoundCompass.ExternalOverlayPorts 47801" -log -abslog="$(cygpath -w "$OUT/ue.log")" &
 UE_PID=$!

@@ -109,7 +109,7 @@ def main():
                 continue
             try:
                 if item["source"] == "cc0":
-                    src = Path(cfg["cc0Root"]) / item["path"].replace("{n}", str(n))
+                    src = ROOT / cfg["cc0Root"] / item["path"].replace("{n}", str(n))
                 else:
                     src = generate_sa3(item["prompt"], item["seconds"], item["seed"] + n, f"audio/testbed_{name}")
                 process(src, dst, item["kind"], item.get("maxSeconds"))

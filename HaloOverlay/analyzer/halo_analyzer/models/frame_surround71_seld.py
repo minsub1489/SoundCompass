@@ -33,7 +33,7 @@ DIR_CHS_71 = [0, 1, 2, 4, 5, 6, 7]
 DIR_ANGLES_DEG = [-30.0, 30.0, 0.0, -150.0, 150.0, -90.0, 90.0]
 
 BUNDLED_CKPT = Path(__file__).parent / "weights" / "frame_surround71_seld.pt"
-FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights" / "frame_surround71_seld.pt"
+FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights" / "frame_surround71_seld.pt"
 
 
 class Surround71SpatialExtractor(nn.Module):

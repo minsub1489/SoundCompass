@@ -7,7 +7,7 @@ import pytest
 
 from halo_analyzer.adapters import load_adapter
 
-MODELEVAL = Path(__file__).resolve().parents[3] / "Saved" / "ModelEval"
+MODELEVAL = Path(__file__).resolve().parents[3] / "HaloOverlay" / "training"
 
 
 def test_builtin_needs_no_modeleval(tmp_path):
@@ -18,9 +18,9 @@ def test_builtin_needs_no_modeleval(tmp_path):
     assert result["distance"] is None  # its fixed level fit is not a distance; level bins handle that
 
 
-@pytest.mark.skipif(not (MODELEVAL / "adapters" / "head_efficientat_mn10_game.py").exists(), reason="needs Saved/ModelEval")
+@pytest.mark.skipif(not (MODELEVAL / "adapters" / "head_efficientat_mn10_game.py").exists(), reason="needs HaloOverlay/training")
 def test_head_matches_modeleval():
-    """The built-in head adapter gives the scores of the Saved/ModelEval one it was copied from.
+    """The built-in head adapter gives the scores of the HaloOverlay/training one it was copied from.
     First run downloads the 20 MB mn10 backbone into the torch hub cache."""
     pytest.importorskip("torch")
     rng = np.random.default_rng(0)
@@ -79,7 +79,7 @@ def test_gcc_phat_subband_multisource():
     assert azs[0] < -20.0 and azs[-1] > 20.0
 
 
-@pytest.mark.skipif(not (MODELEVAL / "adapters" / "head_efficientat_mn10_game.py").exists(), reason="needs Saved/ModelEval")
+@pytest.mark.skipif(not (MODELEVAL / "adapters" / "head_efficientat_mn10_game.py").exists(), reason="needs HaloOverlay/training")
 def test_efficientat_predict_batch_and_1d():
     pytest.importorskip("torch")
     rng = np.random.default_rng(2)
@@ -187,7 +187,7 @@ def test_head_gpu_ensemble_fallback_and_batch(tmp_path):
     pytest.importorskip("transformers")
     from halo_analyzer.models.head_gpu_ensemble import Adapter
 
-    local_hub = Path(__file__).resolve().parents[3] / "Saved" / "ModelEval" / "hf-cache" / "hub"
+    local_hub = Path(__file__).resolve().parents[3] / "HaloOverlay" / "training" / "hf-cache" / "hub"
     if not (local_hub / "models--laion--larger_clap_general").exists():
         pytest.skip("needs local CLAP cache")
 
@@ -212,9 +212,9 @@ def test_head_gpu_ensemble_cuda_graph_parity():
     pytest.importorskip("transformers")
     if not torch.cuda.is_available():
         pytest.skip("CUDA unavailable")
-    ft_dir = Path(__file__).resolve().parents[3] / "Saved" / "ModelEval" / "weights"
+    ft_dir = Path(__file__).resolve().parents[3] / "HaloOverlay" / "training" / "weights"
     if not ((ft_dir / "efficientat_mn10_ft.pt").is_file() and (ft_dir / "clap_general_ft.pt").is_file()):
-        pytest.skip("needs fine-tuned weights in Saved/ModelEval/weights")
+        pytest.skip("needs fine-tuned weights in HaloOverlay/training/weights")
     from halo_analyzer.models.head_gpu_ensemble import Adapter
 
     rng = np.random.default_rng(22)
@@ -238,7 +238,7 @@ def test_head_gpu_ensemble_cuda_graph_parity():
 def test_clap_game_predict_batch(tmp_path):
     pytest.importorskip("torch")
     pytest.importorskip("transformers")
-    local_hub = Path(__file__).resolve().parents[3] / "Saved" / "ModelEval" / "hf-cache" / "hub"
+    local_hub = Path(__file__).resolve().parents[3] / "HaloOverlay" / "training" / "hf-cache" / "hub"
     if not (local_hub / "models--laion--larger_clap_general").exists():
         pytest.skip("needs local CLAP cache")
 

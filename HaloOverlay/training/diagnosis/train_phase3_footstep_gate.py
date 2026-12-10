@@ -10,7 +10,7 @@ Strictly leak-free splits:
       3. collect_test (clean45 non-Footstep + Footstep)
       4. collect_map held-out non-Footstep (119 clean45 non-Footstep clips)
 
-Saves: Saved/ModelEval/weights/heads/footstep_gate.pt
+Saves: HaloOverlay/training/weights/heads/footstep_gate.pt
        (and copies to HaloOverlay/analyzer/halo_analyzer/models/weights/footstep_gate.pt if FPR <= 15% and recall improves)
 """
 import sys
@@ -23,7 +23,7 @@ import torch
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 sys.path.insert(0, str(AN))
 sys.path.insert(0, str(ME))

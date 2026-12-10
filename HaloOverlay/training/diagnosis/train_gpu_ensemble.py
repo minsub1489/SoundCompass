@@ -6,7 +6,7 @@ Evaluates:
 Also tests CUDAGraph acceleration on both backbones for < 25 ms/hop latency and < 2.5 GB VRAM.
 
 Saves compact ensemble head/metadata (< 15 MB) to:
-  Saved/ModelEval/weights/heads/gpu_ensemble_ft.pt
+  HaloOverlay/training/weights/heads/gpu_ensemble_ft.pt
   HaloOverlay/analyzer/halo_analyzer/models/weights/gpu_ensemble_ft.pt
 """
 import copy
@@ -23,7 +23,7 @@ import torch.nn.functional as F
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

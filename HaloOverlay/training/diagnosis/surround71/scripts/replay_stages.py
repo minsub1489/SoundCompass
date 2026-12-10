@@ -31,7 +31,7 @@ if override and override.startswith("{"):
         setattr(cfg, k, v)
 elif override:
     cfg.default_threshold = float(override)
-clf = load_adapter(clf_name, AN.parents[1] / "Saved" / "ModelEval", "cuda")
+clf = load_adapter(clf_name, AN.parents[1] / "HaloOverlay" / "training", "cuda")
 an = P.Analyzer(clf, None, None, cfg)
 
 log, cur = [], {}

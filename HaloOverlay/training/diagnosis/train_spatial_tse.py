@@ -10,7 +10,7 @@ conditioning on `OnlineSynth2H(split="train", layout="stereo", return_stems=True
 Evaluates on `OnlineSynth2H(split="val")` and compares vs DSP `separate_stereo_tf` on
 held-out `data_test2_binaural multi` (320 scenes). Saves `< 12 MB` `spatial_tse.pt` to
 `HaloOverlay/analyzer/halo_analyzer/models/weights/` ONLY if beating DSP on `test2 multi`,
-else saves to `Saved/ModelEval/weights/spatial_tse.pt`.
+else saves to `HaloOverlay/training/weights/spatial_tse.pt`.
 """
 import copy
 import gc
@@ -25,7 +25,7 @@ import torch
 import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 
@@ -186,7 +186,7 @@ def main():
             best_sc, best_ep = sc, ep + 1
             best_state = {k: v.detach().cpu().clone() for k, v in ema.state_dict().items()}
 
-    # Save first to Saved/ModelEval/weights/spatial_tse.pt
+    # Save first to HaloOverlay/training/weights/spatial_tse.pt
     me_ckpt = ME / "weights" / "spatial_tse.pt"
     payload = {
         "state": best_state,
@@ -259,7 +259,7 @@ def main():
     else:
         if repo_ckpt.exists():
             repo_ckpt.unlink()
-        print(f"Kept SpatialTSE in Saved/ModelEval/weights only (beats_dsp={beats_dsp}, size={ckpt_bytes} B)", flush=True)
+        print(f"Kept SpatialTSE in HaloOverlay/training/weights only (beats_dsp={beats_dsp}, size={ckpt_bytes} B)", flush=True)
 
     summary = {
         "n_params": int(n_params),

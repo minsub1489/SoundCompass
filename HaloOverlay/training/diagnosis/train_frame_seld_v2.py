@@ -12,7 +12,7 @@ Training mix (batch=32):
                  7.1->stereo downmix w/ exact frame labels & ZT gaps + ue_solo2 >=0.80 pseudo-labels)
 
 Calibration & checkpoint selection strictly on `data_val` (1,200) + `zt_val` (176).
-Saves: `Saved/ModelEval/weights/frame_stereo_seld_v2.pt`
+Saves: `HaloOverlay/training/weights/frame_stereo_seld_v2.pt`
 """
 import copy
 import gc
@@ -27,7 +27,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

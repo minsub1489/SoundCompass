@@ -6,7 +6,7 @@
 - HaloTest의 겹친 발소리 클립 269개를 학습에 추가: held-out mixed 발소리 3/68로 변화가 없었습니다(이전과 동일).
 - 스펙트럼·엔벨로프 특징 + RandomForest 검출기: HaloTest의 다른 클래스 119개를 전부 발소리로 오탐해(맵 negative 오탐률 99%) 사용할 수 없었습니다.
 - EfficientAT 백본 마지막 두 블록과 16클래스 분류기를 미세조정: val top-1 0.156, 합성 100장면 0.22, held-out mixed 68/68은 전부 Footstep으로 찍는 붕괴였습니다. HaloTest의 다른 클래스 119/119도 Footstep으로 오탐했습니다.
-- 세 방법 모두 목표 맵의 발소리 문제를 해결하지 못했습니다. 기본 헤드는 이전 것으로 유지합니다. 실험 가중치는 `Saved/ModelEval/weights/heads/`, 수집·학습 스크립트는 `Saved/ModelEval/diagnosis/`에 남겼습니다.
+- 세 방법 모두 목표 맵의 발소리 문제를 해결하지 못했습니다. 기본 헤드는 이전 것으로 유지합니다. 실험 가중치는 `HaloOverlay/training/weights/heads/`, 수집·학습 스크립트는 `HaloOverlay/training/diagnosis/`에 남겼습니다.
 - 원인은 소리가 겹치는 맵의 도메인과 발소리·다른 클래스 특징의 중첩으로 보입니다. 다음은 균형 잡힌 hard-negative 데이터로 이진 검출기를 만드는 쪽이 맞습니다.
 
 ## 발소리 재학습 실험 — 2026-12-05 (Asia/Seoul)
@@ -15,7 +15,7 @@
 - clean45 발소리 100개를 잘라 `collect_train`에 80개를 추가하고 EfficientAT mn10 게임 헤드를 다시 학습했습니다. 나머지 20개는 held-out 검증에 썼습니다.
 - 합성 100장면: class_acc 0.396 → 0.422, macro F1 0.364 → 0.407, game test top-1 0.628 → 0.634, Wood 발소리 3/7 → 6/7. held-out 발소리는 8/20으로 같았습니다.
 - 같은 HaloTest 오디오를 두 헤드가 동시에 분석한 A/B: 이전 헤드 recall 0.474, 지연 중앙 421 ms, 발소리 2/163; 재학습 헤드 recall 0.372, 지연 658 ms, 발소리 0/163.
-- 깨끗한 발소리 데이터는 소리가 겹치는 HaloTest 믹스로 전이되지 않았습니다. 재학습 헤드는 채택하지 않았고 기본 헤드를 유지합니다. 재학습 가중치는 `Saved/ModelEval/weights/heads/efficientat_mn10_game_footstep.pt`에 실험용으로 남겼습니다.
+- 깨끗한 발소리 데이터는 소리가 겹치는 HaloTest 믹스로 전이되지 않았습니다. 재학습 헤드는 채택하지 않았고 기본 헤드를 유지합니다. 재학습 가중치는 `HaloOverlay/training/weights/heads/efficientat_mn10_game_footstep.pt`에 실험용으로 남겼습니다.
 - 다음 후보: HaloTest의 겹친 클립 자체로 미세조정, 클래스 prior·임계값 보정, 발소리 전용 검출기.
 
 ## 외부 분석기 분류기 비교 — 2026-12-05 (Asia/Seoul)
@@ -37,7 +37,7 @@
 ## Halo 오버레이와 분석기 — 2026-11-30 (Asia/Seoul)
 
 - 기준 커밋은 `2ace843`입니다. 2026-11-30 병렬 구현 워커의 변경을 통합한 작업 트리에서 분석기·도구·C++ 테스트를 다시 실행했습니다.
-- 분석기: **78 passed, 1 skipped**. 건너뛴 테스트는 `test_builtin_models.py`의 내장 헤드/`Saved/ModelEval` 어댑터 비교 1개이며, 이 작업 트리에 `Saved/ModelEval`이 없어서 건너뜁니다.
+- 분석기: **78 passed, 1 skipped**. 건너뛴 테스트는 `test_builtin_models.py`의 내장 헤드/`HaloOverlay/training` 어댑터 비교 1개이며, 이 작업 트리에 `HaloOverlay/training`이 없어서 건너뜁니다.
 - 도구: **10 passed**. `record.py`, `replay.py`, `compare_streams.py`의 왕복·타이밍·짝짓기 검사입니다.
 - C++: **7/7 통과**. `selftest_window`, `test_protocol`, `test_geometry`, `test_scene`, `test_config`, `test_udp`, `test_painter`입니다. 통합 트리에서 새로 빌드한 Release 바이너리 기준입니다.
 - UE: Development 빌드 성공, `SoundCompass.Overlay.Sender`와 `SoundHalo.Geometry` 자동화 테스트 Success(`**** TEST COMPLETE. EXIT CODE: 0 ****`), Shipping 빌드도 성공했습니다. 런타임 송신은 **28.7 Hz**입니다.
@@ -67,7 +67,7 @@
 ```text
 > py -3.12 -m pytest HaloOverlay/analyzer -q -rs
 78 passed, 1 skipped in 6.86s
-SKIPPED [1] HaloOverlay\analyzer\tests\test_builtin_models.py:20: needs Saved/ModelEval
+SKIPPED [1] HaloOverlay\analyzer\tests\test_builtin_models.py:20: needs HaloOverlay/training
 
 > py -3.12 -m unittest discover -s HaloOverlay/tools -p "test_*.py" -v
 ...
@@ -95,7 +95,7 @@ ctest --test-dir HaloOverlay/overlay/build -C Release --output-on-failure
 - 벽과 바닥 80개를 Poly Haven CC0 텍스처 기반 월드 투영 머티리얼(`M_SoundTest_Surface`)로 바꿨습니다. 반복 무늬가 보이지 않도록 회전·축소한 두 번째 샘플을 노이즈로 섞었고, 벽돌과 마루는 패턴 방향이 틀어지지 않도록 섞지 않았습니다.
 - 맵 바깥 지면, Room 7 마당 울타리, 소품을 추가했습니다. 소품과 숨은 차단벽은 Visibility·Camera 채널을 무시하므로 Raycast 소리 감쇠 결과에는 영향을 주지 않습니다.
 - 임시 도형이던 이미터 8개(개, 경찰차, 헬기, 폭발 2곳, 총소리 지점, 착암기, 2층 이웃 소음)의 메시를 교체하고, 사수 3명의 오른손(`hand_r`)에 권총 또는 소총을 붙였습니다.
-- 음원마다 PIE를 새로 시작하고 시점을 좌우로 돌리며 SoundCompass HUD와 엔진 출력 오디오를 함께 녹화했습니다. 영상은 `Docs/Videos/`에 있으며 프레임은 약 6 fps, 길이는 12~20초입니다.
+- 음원마다 PIE를 새로 시작하고 시점을 좌우로 돌리며 SoundCompass HUD와 엔진 출력 오디오를 함께 녹화했습니다. 영상은 `Docs/videos/`에 있으며 프레임은 약 6 fps, 길이는 12~20초입니다.
 - 에디터 창이 포커스를 잃으면 오디오가 꺼지므로(`UnfocusedVolumeMultiplier=0.0`) 녹화 중에는 에디터를 전면에 두었습니다.
 - 자동화 테스트(`SoundCompass.OcclusionTest`, smoke test)는 이번에 다시 실행하지 않았습니다.
 

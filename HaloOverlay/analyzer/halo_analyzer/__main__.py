@@ -229,7 +229,7 @@ def main(argv=None) -> int:
     ap.add_argument("--input", default="loopback", help="loopback or a WAV file played in real time")
     ap.add_argument("--classifier", default="auto")
     ap.add_argument("--spatial", default="gcc_phat", help="spatial adapter name, or none")
-    ap.add_argument("--modeleval", type=Path, default=HERE.parents[2] / "Saved" / "ModelEval")
+    ap.add_argument("--modeleval", type=Path, default=HERE.parents[2] / "HaloOverlay" / "training")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--ports", default="47800")
     ap.add_argument("--config", type=Path, default=None)

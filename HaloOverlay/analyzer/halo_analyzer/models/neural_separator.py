@@ -14,7 +14,7 @@ import torchaudio.transforms as AT
 SR = 32000
 TARGET_SAMPLES = SR  # 1.0 s nominal window
 BUNDLED_CKPT = Path(__file__).parent / "weights" / "neural_sep_3stem.pt"
-FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights" / "neural_sep_3stem.pt"
+FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights" / "neural_sep_3stem.pt"
 
 
 class _DWConvBlock(nn.Module):

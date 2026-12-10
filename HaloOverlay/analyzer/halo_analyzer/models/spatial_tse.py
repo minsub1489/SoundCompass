@@ -20,7 +20,7 @@ N_FFT = 512
 HOP_LENGTH = 160
 
 BUNDLED_CKPT = Path(__file__).parent / "weights" / "spatial_tse.pt"
-FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights" / "spatial_tse.pt"
+FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights" / "spatial_tse.pt"
 
 
 def resolve_ckpt(ckpt_path: Path | None = None) -> Path:

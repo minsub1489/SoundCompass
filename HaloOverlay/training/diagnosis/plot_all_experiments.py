@@ -1,6 +1,6 @@
 """SoundCompass 전체 실험 데이터 시각화 스크립트 (12종 종합 차트 생성).
 
-Reads verified JSON/CSV results under Saved/ModelEval/diagnosis/ and outputs
+Reads verified JSON/CSV results under HaloOverlay/training/diagnosis/ and outputs
 clean, high-DPI Korean editorial charts under Docs/charts/.
 """
 from __future__ import annotations

@@ -4,7 +4,7 @@
   .venv/Scripts/python collect_sfx.py esc50
   .venv/Scripts/python collect_sfx.py manifest           # merge, drop test overlaps, split train/val
 
-Clips used by the evaluation set (Saved/SoundTestSetup credits + extra_sfx) are excluded by Freesound id,
+Clips used by the evaluation set (HaloOverlay/training/SoundTestSetup credits + extra_sfx) are excluded by Freesound id,
 so training never sees a test source. Output: train_sfx/{freesound,esc50}/ and train_sfx/manifest.csv
 (one row per clip: id, class, source, file, duration, query, author, url, license, split).
 """
@@ -66,7 +66,7 @@ def get(url, timeout=60):
 
 def test_ids():
     ids = set()
-    for p in (HERE.parent / "SoundTestSetup/credits_freesound.json", HERE / "extra_sfx/credits_freesound.json"):
+    for p in (HERE / "SoundTestSetup/credits_freesound.json", HERE / "extra_sfx/credits_freesound.json"):
         ids |= set(json.loads(p.read_text(encoding="utf-8")))
     return ids
 

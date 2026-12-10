@@ -108,7 +108,7 @@ def test_surround71_causal_and_hybrid_graceful_fallback(tmp_path):
     ad71.set_causal_frames(6)
     assert ad71.causal_frames == 6
 
-    # Graceful fallback when Saved/ large weights are missing -> falls back to tracked mn10_game + physics peaks
+    # Graceful fallback when the large local weights (HaloOverlay/training/weights) are missing -> falls back to tracked mn10_game + physics peaks
     with (
         mock.patch("halo_analyzer.models.head_strong_ensemble.Adapter", side_effect=FileNotFoundError("no strong")),
         mock.patch("halo_analyzer.models.frame_surround71_seld.Adapter", side_effect=FileNotFoundError("no 71 seld")),

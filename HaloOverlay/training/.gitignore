@@ -1,0 +1,34 @@
+# Only code, docs and result summaries are tracked; data, weights and run outputs stay local (see README).
+*
+!*/
+!*.py
+!*.sh
+!*.md
+!*.json
+!requirements.txt
+!.gitignore
+
+.venv/
+__pycache__/
+repos/
+hf-cache/
+weights/
+features/
+logs/
+hrtf/
+data*/
+train_sfx/
+real_game/
+SoundTestSetup/
+diagnosis/surround71/collect_*/
+diagnosis/surround71/ue_solo*/
+diagnosis/sweep/
+# per-run outputs; the COMPARISON tables beside them are kept
+results/*/
+results_v2/*/
+results_v2_14cls/*/
+results_v3_17cls/*/
+# slide-deck builders for the final presentation, not part of the experiments
+diagnosis/build_final_ppt*.py
+diagnosis/make_ppt_*.py
+diagnosis/capture_live_halo_widget.py

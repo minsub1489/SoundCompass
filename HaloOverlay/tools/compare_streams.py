@@ -19,7 +19,7 @@ def _wrap(a):
 
 
 def _front_back(pred, truth, lateral_margin=15.0):
-    """Same rule as Saved/ModelEval/evaluate.py: closer to the front/back mirror than to the truth."""
+    """Same rule as HaloOverlay/training/evaluate.py: closer to the front/back mirror than to the truth."""
     if abs(abs(_wrap(truth)) - 90.0) <= lateral_margin:
         return None
     mirror = _wrap(180.0 - truth)

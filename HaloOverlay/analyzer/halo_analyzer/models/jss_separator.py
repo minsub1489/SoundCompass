@@ -18,7 +18,7 @@ from .head_efficientat_mn10_game import HEAD as GAME_HEAD
 from .neural_separator import SR, TARGET_SAMPLES, SuDoRMRF3Stem
 
 BUNDLED_CKPT = Path(__file__).parent / "weights" / "jss_sep_sed.pt"
-FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights" / "jss_sep_sed.pt"
+FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights" / "jss_sep_sed.pt"
 
 
 class JointSepSEDModel(nn.Module):

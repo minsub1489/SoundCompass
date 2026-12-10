@@ -10,7 +10,7 @@
 
 ## 실행과 화면
 
-1. Unreal Engine **5.8**에서 `SoundCompass.uproject`를 열고 C++ 모듈을 재빌드합니다. Windows에서는 UE 5.8에 맞는 Visual Studio C++ 개발 도구가 필요합니다.
+1. Unreal Engine **5.8**에서 `Game/SoundCompass.uproject`를 열고 C++ 모듈을 재빌드합니다. Windows에서는 UE 5.8에 맞는 Visual Studio C++ 개발 도구가 필요합니다.
 2. 기존 `/Game/ThirdPerson/Lvl_ThirdPerson` 맵에서 **Play**를 누릅니다.
 3. 기본 HUD는 **`USoundHaloWidget`**(`ASoundCompassPlayerController::bUseSoundHalo = true`)입니다. 캐릭터 발밑을 둘러싼 원근 3D 링과 거리 링(5·15·30 m 실선, 40 m+ 점선), 3D 사면체 방향 포인터, 화면 가장자리 타원 위의 아이콘(`MaxEdgeMarkers = 4`, 기본 `IconSize = 40`, 시작 파동 후 `IconOpacity = 0.10`)으로 소리의 방향·거리·고도를 표시합니다. 같은 종류가 `MergeRadiusMeters = 3.0` m 이내에 겹치면 하나의 마커로 합쳐집니다.
 4. **B**로 전체/선별 조건(`AllAudible` / `ImportantOnly`), **V**로 시각화 전체를 전환합니다. **F1**은 기본 `USoundHaloWidget`에서 마커 이름·거리·고도 라벨(`ToggleLabels()`, `VerticalThresholdMeters = 2.0` m 이상 시 `↑`/`↓`)을 켜고 끕니다. 이동·카메라 조작은 기존 프로젝트와 같습니다.
@@ -36,7 +36,7 @@
 
 원본 텍스처의 검은 선은 그대로 사용하고, 종류별 색상 원형 배지와 어두운 테두리를 뒤에 배치해 밝은 게임 화면에서도 아이콘을 구분합니다. 배지와 파형은 같은 색을 사용합니다. 벽이나 닫힌 문에 가려진 소리는 색상(hue)을 유지한 채 채도를 30%, 명도를 60%로 낮춰 회색빛으로 표시하므로 종류를 알아보면서도 가려진 상태를 구분할 수 있습니다. 기준 원 머티리얼은 투명도를 낮춰 방향 정보가 먼저 보이게 했습니다.
 
-`main`의 맵·외부 액터·음원 파일은 변경하지 않았습니다. `AHNINTAE`의 `Content/Ariel_NewMaterial` 10개 파일을 원본 그대로 가져왔습니다. `Ariel_WBP_Marker`의 `Image_Icon`, 원형 머티리얼과 아이콘을 네이티브 `SoundVisualizationWidget`에서 재사용합니다. 기존 `Image_Wave`의 반복 애니메이션은 숨기고 소리별 방향 파형을 직접 그립니다. 전체 화면 Blueprint `Ariel_WBP_SoundCompass`의 그래프는 수정하지 않았습니다.
+`main`의 맵·외부 액터·음원 파일은 변경하지 않았습니다. `AHNINTAE`의 `Game/Content/Ariel_NewMaterial` 10개 파일을 원본 그대로 가져왔습니다. `Ariel_WBP_Marker`의 `Image_Icon`, 원형 머티리얼과 아이콘을 네이티브 `SoundVisualizationWidget`에서 재사용합니다. 기존 `Image_Wave`의 반복 애니메이션은 숨기고 소리별 방향 파형을 직접 그립니다. 전체 화면 Blueprint `Ariel_WBP_SoundCompass`의 그래프는 수정하지 않았습니다.
 
 ## 중요도 선별
 
@@ -95,7 +95,7 @@
 
 ## 조정 방법
 
-`Config/DefaultGame.ini`의 `[/Script/SoundCompass.SoundVisualizationSubsystem]` 설정에서 조정합니다.
+`Game/Config/DefaultGame.ini`의 `[/Script/SoundCompass.SoundVisualizationSubsystem]` 설정에서 조정합니다.
 
 | 설정 | 기본값 | 의미 |
 | --- | ---: | --- |
@@ -118,7 +118,7 @@
 
 ## Raycast 기반 실제 소리 감쇠
 
-`RegisterAudioComponent`와 `PlayVisualizedSound`로 등록된 공간 음원에 Unreal의 native occlusion을 적용합니다. 청취자와 음원 사이를 line trace로 검사해 벽이나 닫힌 문이 경로를 막으면 실제 재생 음량과 저역 통과 필터를 조절합니다. 가림이 해제되면 원래 음량과 필터로 부드럽게 복원합니다. 기본값은 다음과 같으며 `Config/DefaultGame.ini`의 `SoundVisualizationSubsystem` 섹션에서 바꿀 수 있습니다.
+`RegisterAudioComponent`와 `PlayVisualizedSound`로 등록된 공간 음원에 Unreal의 native occlusion을 적용합니다. 청취자와 음원 사이를 line trace로 검사해 벽이나 닫힌 문이 경로를 막으면 실제 재생 음량과 저역 통과 필터를 조절합니다. 가림이 해제되면 원래 음량과 필터로 부드럽게 복원합니다. 기본값은 다음과 같으며 `Game/Config/DefaultGame.ini`의 `SoundVisualizationSubsystem` 섹션에서 바꿀 수 있습니다.
 
 | 설정 | 기본값 | 용도 |
 | --- | --- | --- |
@@ -168,7 +168,7 @@ Development 게임 콘솔에서 `SoundCompass.OcclusionTest`를 실행하면 장
     - **인과적 스트리밍**: `--streaming --causal-frames 4`(200 ms 말단 50 ms 프레임 4개 슬라이싱 + 중앙값/히스테리시스 + 클래스 확정 전 방향 `pending` 마커)로 `collect_map` 180 s 스트리밍 F1 **0.6812**(단독 `frame_stereo_seld_v2` 홉 평균 **5.08 ms**)를 달성했습니다.
     - **스테레오 SELD v2 & 최강 하이브리드**: `frame_stereo_seld_v2`(`mn40_as_ext` Frozen-BN + 6ch FDY-ResNet + BiGRU + 2층 SDPA MHSA, CUDAGraph **3.97 ms**)가 `v1` 대비 `data_val` top1 `0.4492 → 0.4975`, `test2_binaural` `0.4594 → 0.4990`(multi `0.4781 → 0.5688`)으로 향상되었고, `head_strong_hybrid_seld`는 `v1` 다양성과 결합해 `test2_binaural` **0.6427** / macro-F1 **0.5535** / `az_s` **11.33°**를 유지합니다.
     - **7.1/5.1 하이브리드 & 실제 UE 적응**: `head_surround71_hybrid`는 물리 `surround_peaks + separate_surround_tf`와 앙상블·7.1 SELD를 결합해 `data71` 전체 정확도 **0.7133**(기존 휴리스틱 0.6717 대비 +4.16 pp)을 기록했고, `ue_solo2` Teacher pseudo-label(173/199) + `surround71/collect_train` 8ch 도메인 적응을 거친 `frame_surround71_seld_ue.pt`는 실제 8ch `surround71/collect_test` top1을 `0.2889 → 0.4222`(+13.33 pp)로 끌어올렸으며 120 s 실제 8ch UDP 리플레이 스모크에서 recall **0.8085**·방위 MAE **11.58°**를 확인했습니다.
-    - **신경망 분리/TSE 및 폴백**: `--jss`(`jss_sep_sed.pt`) 및 `--spatial-tse`(`spatial_tse.pt`, 3.07M FiLM UNet, `k1=3.19 ms`, `val SI-SDR +10.36 dB`; `test2 multi`는 DSP `separate_stereo_tf` 0.7094가 우세해 선택 옵션으로 유지)는 모두 `Saved/ModelEval/weights/` 로컬 전용 가중치를 사용하며, 클린 체크아웃에서 로컬 대용량 가중치가 없을 경우 추적 가중치(`< 15 MB`, `HaloOverlay/analyzer/halo_analyzer/models/weights/`) 및 `NeuralSeparator` / DSP `separate_stereo_tf` / `head_efficientat_mn10_game`으로 안전하게 폴백됩니다.
+    - **신경망 분리/TSE 및 폴백**: `--jss`(`jss_sep_sed.pt`) 및 `--spatial-tse`(`spatial_tse.pt`, 3.07M FiLM UNet, `k1=3.19 ms`, `val SI-SDR +10.36 dB`; `test2 multi`는 DSP `separate_stereo_tf` 0.7094가 우세해 선택 옵션으로 유지)는 모두 `HaloOverlay/training/weights/` 로컬 전용 가중치를 사용하며, 클린 체크아웃에서 로컬 대용량 가중치가 없을 경우 추적 가중치(`< 15 MB`, `HaloOverlay/analyzer/halo_analyzer/models/weights/`) 및 `NeuralSeparator` / DSP `separate_stereo_tf` / `head_efficientat_mn10_game`으로 안전하게 폴백됩니다.
 - **UDP 메시지 규격 (`v = 1`)**: `127.0.0.1:47800`(기본 포트)으로 JSON 데이터그램을 전송합니다. 이벤트마다 `id`, `cls`(15종: `Alarm`, `Dog`, `Door`, `Explosion`, `Fire`, `Footstep`, `GlassBreak`, `Gunshot`, `Impact`, `Item`, `Reload`, `Throwable`, `Vehicle`, `Voice`, `Other`), `conf`, `az`(정면 0°, 오른쪽 +90°, 뒤 ±180°), `fb`, `dist_m`/`dist_bin`/`dist_src`, `elev_m`, `level`((dB + 60) / 60), 선택 `pending`(종류 확정 전 중립 방향 링 표시)을 포함합니다.
 - **네이티브 오버레이 (`HaloOverlay/overlay/`)**: Win32(`WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE`) + Direct3D 11 + DirectComposition + Direct2D로 렌더링합니다. `halo_overlay.json` 기본값은 `port: 47800`, `monitor: 0`, `labels_hotkey: "Ctrl+Alt+L"`, `quit_hotkey: "Ctrl+Alt+Q"`, `view_pitch_degrees: 30.0`, `src: "model"`, `max_markers: 6`(스테레오 거울 마커 포함 3개 음원 아이콘 수용)입니다.
 - **UE 정답 스트림 비교**: UE 콘솔 변수 `SoundCompass.ExternalOverlay 1`(포트 `SoundCompass.ExternalOverlayPorts`, 기본 `47800`)을 활성화하면 `SoundOverlaySender`가 약 30 Hz로 `src: "ue"`, `mode: "ground_truth"` 프레임을 송신합니다(오디오 리스너 기준 방위). 오버레이에서 UE 정답만 보려면 `halo_overlay.json`의 `"src"`를 `"ue"`로 변경하고, 모델 출력과 정답 비교는 `HaloOverlay/tools/record.py` 및 `compare_streams.py`(recall, precision, F1, fragmentation, 방위 MAE, dist_bin 정확도, 클래스별 지표 출력)를 사용합니다.
@@ -187,9 +187,9 @@ Development 게임 콘솔에서 `SoundCompass.OcclusionTest`를 실행하면 장
 
 ```powershell
 # Windows: 독립 C++ 테스트 (VS 2022 Developer Command Prompt, 임시 폴더에 빌드)
-cl /nologo /std:c++17 /EHsc /W4 /Fe:"%TEMP%\signal_analysis_test.exe" /Fo:"%TEMP%\signal_analysis_test.obj" Tests\signal_analysis_test.cpp
+cl /nologo /std:c++17 /EHsc /W4 /Fe:"%TEMP%\signal_analysis_test.exe" /Fo:"%TEMP%\signal_analysis_test.obj" Game\Tests\signal_analysis_test.cpp
 %TEMP%\signal_analysis_test.exe
-cl /nologo /std:c++17 /EHsc /W4 /Fe:"%TEMP%\sound_presentation_test.exe" /Fo:"%TEMP%\sound_presentation_test.obj" Tests\sound_presentation_test.cpp
+cl /nologo /std:c++17 /EHsc /W4 /Fe:"%TEMP%\sound_presentation_test.exe" /Fo:"%TEMP%\sound_presentation_test.obj" Game\Tests\sound_presentation_test.cpp
 %TEMP%\sound_presentation_test.exe
 
 # Windows: HaloOverlay Python & C++ 테스트
@@ -201,12 +201,12 @@ ctest --test-dir HaloOverlay/overlay/build -C Release --output-on-failure
 
 ```sh
 # Mac / clang++: 독립 C++ 테스트
-clang++ -std=c++17 -O2 -Wall -Wextra -pedantic Tests/signal_analysis_test.cpp -o /tmp/soundcompass-tests
+clang++ -std=c++17 -O2 -Wall -Wextra -pedantic Game/Tests/signal_analysis_test.cpp -o /tmp/soundcompass-tests
 /tmp/soundcompass-tests
-clang++ -std=c++17 -O2 -Wall -Wextra -pedantic Tests/sound_presentation_test.cpp -o /tmp/soundcompass-presentation-tests
+clang++ -std=c++17 -O2 -Wall -Wextra -pedantic Game/Tests/sound_presentation_test.cpp -o /tmp/soundcompass-presentation-tests
 /tmp/soundcompass-presentation-tests
 ```
 
-Development 실행 콘솔의 `SoundCompass.Dump`는 후보의 중요도·위치·레벨과 선별 개수를 로그에 출력합니다. `SoundCompass.SmokeTest`는 기본 `USoundHaloWidget`과 레거시 `USoundVisualizationWidget` 모두를 지원하며 서로 다른 종류로 지정한 반복음 5개를 추가해 방향·선별·아이콘/라벨 전환을 검사하고 `Saved/SoundCompassSmokeTest.png`를 저장합니다. 준비 2초·검사 4초·캡처 대기 3초 후 반복음을 멈추고 짧은 발소리를 한 번 재생합니다. 발소리 재생 객체가 끝난 뒤 유지·감쇠·제거를 검사하고 `Saved/SoundCompassHold.png`와 `Saved/SoundCompassFade.png`를 저장합니다. 종료 시 표시 조건과 이동/카메라 입력을 복원합니다. `-SoundCompassExitAfterSmokeTest` 명령줄 옵션을 쓰면 검사 후 게임이 종료됩니다.
+Development 실행 콘솔의 `SoundCompass.Dump`는 후보의 중요도·위치·레벨과 선별 개수를 로그에 출력합니다. `SoundCompass.SmokeTest`는 기본 `USoundHaloWidget`과 레거시 `USoundVisualizationWidget` 모두를 지원하며 서로 다른 종류로 지정한 반복음 5개를 추가해 방향·선별·아이콘/라벨 전환을 검사하고 `Game/Saved/SoundCompassSmokeTest.png`를 저장합니다. 준비 2초·검사 4초·캡처 대기 3초 후 반복음을 멈추고 짧은 발소리를 한 번 재생합니다. 발소리 재생 객체가 끝난 뒤 유지·감쇠·제거를 검사하고 `Game/Saved/SoundCompassHold.png`와 `Game/Saved/SoundCompassFade.png`를 저장합니다. 종료 시 표시 조건과 이동/카메라 입력을 복원합니다. `-SoundCompassExitAfterSmokeTest` 명령줄 옵션을 쓰면 검사 후 게임이 종료됩니다.
 
 첨부 미리보기는 실제 맵에서 검증음을 추가한 검사 화면입니다. 배포 폴더에는 엔진·생성된 빌드 캐시·Git 메타데이터가 포함되지 않습니다. 원본 출처 브랜치는 main `61eb93d`, UI `AHNINTAE` `4a73c7b`입니다.

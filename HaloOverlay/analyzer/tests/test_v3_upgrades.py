@@ -149,7 +149,7 @@ def test_jss_model_and_trained_strong_adapters(tmp_path):
     # With act_threshold=0.99, inactive/low-confidence stems are suppressed
     assert len(stems) == len(stem_scores) <= 3 and len(mix_scores) == 16
 
-    me = Path(__file__).resolve().parents[3] / "Saved" / "ModelEval"
+    me = Path(__file__).resolve().parents[3] / "HaloOverlay" / "training"
     weights_dir = Path(__file__).resolve().parents[1] / "halo_analyzer" / "models" / "weights"
     if not (weights_dir / "strong_ensemble_ft.pt").is_file():
         pytest.skip("strong_ensemble_ft.pt not trained yet")

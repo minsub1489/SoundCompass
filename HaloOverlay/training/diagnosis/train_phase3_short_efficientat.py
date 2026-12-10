@@ -1,7 +1,7 @@
 """Track 1: Train & evaluate 1.0 s and 2.0 s short-crop EfficientAT mn10 heads (no 10 s zero-padding).
 
 Never overwrites efficientat_mn10_game.pt. Saves winning short-crop head to:
-  Saved/ModelEval/weights/heads/efficientat_mn10_short.pt
+  HaloOverlay/training/weights/heads/efficientat_mn10_short.pt
   HaloOverlay/analyzer/halo_analyzer/models/weights/efficientat_mn10_short.pt
 """
 import argparse
@@ -16,7 +16,7 @@ import torch
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 sys.path.insert(0, str(AN))
 sys.path.insert(0, str(ME))

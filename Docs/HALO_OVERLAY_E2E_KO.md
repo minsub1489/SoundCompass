@@ -36,13 +36,13 @@
 - GPU: NVIDIA GeForce RTX 4070 Ti SUPER
 - CPU: AMD Ryzen 9 9900X (UE 로그 기준)
 - Analyzer 가상환경: `HaloOverlay\analyzer\.venv` (soundfile 0.14.0, numpy 2.5.5, pandas 3.1.1)
-- 모델: `head_efficientat_mn10_game` (저장소 내장 head, `HaloOverlay/analyzer/halo_analyzer/models/weights/efficientat_mn10_game.pt`, SHA-256 `C6359D12…D979F`). `Saved/ModelEval/weights/heads/efficientat_mn10_game.pt`와 같은 파일이다.
+- 모델: `head_efficientat_mn10_game` (저장소 내장 head, `HaloOverlay/analyzer/halo_analyzer/models/weights/efficientat_mn10_game.pt`, SHA-256 `C6359D12…D979F`). `HaloOverlay/training/weights/heads/efficientat_mn10_game.pt`와 같은 파일이다.
 - 방위: `gcc_phat` (스테레오 ITD/ILD, `fb=0.0`, 앞뒤 접힘)
 - 설정 `HaloOverlay/analyzer/analyzer.json`: `rise_db=12.0`, `default_threshold=0.4`, `class_delay_s=0.1`, `near_db=8.0`, `mid_db=24.0`, `max_events=3`, `class_map={Whoosh,MetalHit,Hiss→Throwable}`
 
 ### 2.2 파일 입력 데이터
 
-`Saved/ModelEval/data`:
+`HaloOverlay/training/data`:
 
 - 장면 600개, 각 4.5초, 48 kHz 스테레오(HRTF 바이너럴)
 - 라벨 이벤트 904개
@@ -51,14 +51,14 @@
 
 ### 2.3 UE 세션
 
-- `Saved/ModelEval/diagnosis/surround71/ue_run/session.jsonl`: 2026-11-29 16:44 시작, 440초, 7.1 서라운드(`mode=surround`), UE 정답 904개, 모델 메시지 4,047개, 서로 다른 모델 이벤트 id 459개
+- `HaloOverlay/training/diagnosis/surround71/ue_run/session.jsonl`: 2026-11-29 16:44 시작, 440초, 7.1 서라운드(`mode=surround`), UE 정답 904개, 모델 메시지 4,047개, 서로 다른 모델 이벤트 id 459개
 - `.../collect_test/session.jsonl`: UE 메시지 20,630개, **모델 메시지 0개**. 모델 대 정답 비교에 쓸 수 없다.
 
 ## 3. 방법
 
 ### 3.1 파일 입력 평가 (Task 1)
 
-기존 하네스 `Saved/ModelEval/tune_gates.py`가 있지만 HEAD에는 그대로 쓸 수 없다. 이 하네스는 윈도 전체(1초)에 대한 분류기 점수를 미리 캐시하고, 재생할 때 그 점수를 그대로 쓴다. 반면 HEAD의 `Analyzer._since_onset()`은 온셋 이후 구간을 앞으로 당겨 0으로 채운 클립을 분류기에 넣는다(`pipeline.py:45-54`). 그래서 캐시 재생은 HEAD와 다른 이벤트를 만든다.
+기존 하네스 `HaloOverlay/training/tune_gates.py`가 있지만 HEAD에는 그대로 쓸 수 없다. 이 하네스는 윈도 전체(1초)에 대한 분류기 점수를 미리 캐시하고, 재생할 때 그 점수를 그대로 쓴다. 반면 HEAD의 `Analyzer._since_onset()`은 온셋 이후 구간을 앞으로 당겨 0으로 채운 클립을 분류기에 넣는다(`pipeline.py:45-54`). 그래서 캐시 재생은 HEAD와 다른 이벤트를 만든다.
 
 실제로 장면 0~4를 두 방식으로 돌려 확인했다.
 
@@ -97,14 +97,14 @@ $PY = "C:\Users\Home\Documents\Github\SoundCompass\HaloOverlay\analyzer\.venv\Sc
 
 ```powershell
 & $PY "C:\Users\Home\Documents\Github\SoundCompass\HaloOverlay\tools\compare_streams.py" `
-  "C:\Users\Home\Documents\Github\SoundCompass\Saved\ModelEval\diagnosis\surround71\ue_run\session.jsonl"
+  "C:\Users\Home\Documents\Github\SoundCompass\HaloOverlay\training\diagnosis\surround71\ue_run\session.jsonl"
 ```
 
 기본값(1.0초 창, 30° 허용)이다. `Other` 제외 수치와 혼동 행렬은 `%TEMP%\halo_e2e\session_report.py`, `session_confusion.py`로 따로 계산했다.
 
 ### 3.3 28.5초 실시간 파일 입력 (Task 3)
 
-`Saved/ModelEval/data`의 장면 0~5를 이어 붙여 1.5초 무음 + 27초 = 28.5초 스테레오 WAV를 `%TEMP%\halo_e2e\latency_clip.wav`로 만들었다(라벨 9개). `FileSource`(실시간 페이싱) → `Windower` → `Analyzer` → `encode` → `Sender` 순서로 `__main__.py`와 같게 돌리고, 로컬 UDP 수신 스레드에서 도착 시각을 쟀다.
+`HaloOverlay/training/data`의 장면 0~5를 이어 붙여 1.5초 무음 + 27초 = 28.5초 스테레오 WAV를 `%TEMP%\halo_e2e\latency_clip.wav`로 만들었다(라벨 9개). `FileSource`(실시간 페이싱) → `Windower` → `Analyzer` → `encode` → `Sender` 순서로 `__main__.py`와 같게 돌리고, 로컬 UDP 수신 스레드에서 도착 시각을 쟀다.
 
 - 경로 지연 = 메시지 수신 시각 − (시작 시각 + 창 끝 오디오 시각)
 - 처리 시간 = `Analyzer.process()` + `encode` + `sendto` 구간의 벽시계 시간
@@ -310,7 +310,7 @@ for scene, g in labels.groupby("scene"):
 
 ```powershell
 & $PY "C:\Users\Home\Documents\Github\SoundCompass\HaloOverlay\tools\compare_streams.py" `
-  "C:\Users\Home\Documents\Github\SoundCompass\Saved\ModelEval\diagnosis\surround71\ue_run\session.jsonl"
+  "C:\Users\Home\Documents\Github\SoundCompass\HaloOverlay\training\diagnosis\surround71\ue_run\session.jsonl"
 ```
 
 ### 7.4 실시간 28.5초 (Task 3)

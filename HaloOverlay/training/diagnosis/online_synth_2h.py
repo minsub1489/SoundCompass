@@ -1,7 +1,7 @@
 """2-Hour (7,200 s/epoch) GPU-Accelerated Online Synthesizer & M1 Backbone Probe.
 
 STRICT ZERO LEAKAGE:
-  - Draws target stems ONLY from Saved/ModelEval/train_sfx/manifest.csv (`split == "train"` for train,
+  - Draws target stems ONLY from HaloOverlay/training/train_sfx/manifest.csv (`split == "train"` for train,
     `split == "val"` for val) and background beds from `train_sfx/esc50_bg` (deterministic 80/20 split).
   - Never loads `split == "test"`, `SoundTestSetup`, `data_test2_*`, `collect_test`, `collect_map`, or `data71`.
 
@@ -25,7 +25,7 @@ import torch
 import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

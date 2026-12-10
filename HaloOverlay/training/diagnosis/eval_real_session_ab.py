@@ -14,7 +14,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[3]
 AN = ROOT / "HaloOverlay" / "analyzer"
 TOOLS = ROOT / "HaloOverlay" / "tools"
-MAP_DIR = ROOT / "Saved" / "ModelEval" / "diagnosis" / "surround71" / "collect_map"
+MAP_DIR = ROOT / "HaloOverlay" / "training" / "diagnosis" / "surround71" / "collect_map"
 
 sys.path.insert(0, str(AN))
 sys.path.insert(0, str(TOOLS))
@@ -30,8 +30,8 @@ from halo_analyzer.protocol import encode  # noqa: E402
 def run_classifier_on_session(clf_name: str, wav_audio, sr: int, t0: float, ue_records: list[dict]) -> dict:
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     cfg = load_config(None)
-    clf = load_adapter(clf_name, ROOT / "Saved" / "ModelEval", dev)
-    spa = load_adapter("gcc_phat", ROOT / "Saved" / "ModelEval", dev)
+    clf = load_adapter(clf_name, ROOT / "HaloOverlay" / "training", dev)
+    spa = load_adapter("gcc_phat", ROOT / "HaloOverlay" / "training", dev)
     analyzer = Analyzer(clf, spa, "gcc_phat", cfg)
     windower = Windower(hop_s=cfg.hop_s)
 
@@ -74,7 +74,7 @@ def main():
         scalars = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in res.items() if k != "per_class"}
         print(f"{clf_name:28s} -> {scalars}", flush=True)
         print(f"  per_class: {res['per_class']}", flush=True)
-    (ROOT / "Saved" / "ModelEval" / "diagnosis" / "gpu_real_session_ab.json").write_text(
+    (ROOT / "HaloOverlay" / "training" / "diagnosis" / "gpu_real_session_ab.json").write_text(
         json.dumps(results, indent=2), encoding="utf-8"
     )
 

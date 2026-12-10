@@ -6,10 +6,10 @@ STRICT ZERO LEAKAGE:
   - NEVER touches split=="test", data_test2_*, collect_test, or collect_map.
 
 Saves:
-  - Saved/ModelEval/weights/eat_strong_ft.pt (LoRA + last-2-blocks + pool + head)
-  - Saved/ModelEval/weights/efficientat_mn40_ft.pt (upper features[13..16] non-BN + head)
+  - HaloOverlay/training/weights/eat_strong_ft.pt (LoRA + last-2-blocks + pool + head)
+  - HaloOverlay/training/weights/efficientat_mn40_ft.pt (upper features[13..16] non-BN + head)
   - HaloOverlay/analyzer/halo_analyzer/models/weights/strong_ensemble_ft.pt (< 10 MB head + calibrated thresholds)
-  - Saved/ModelEval/weights/heads/strong_ensemble_ft.pt (mirror)
+  - HaloOverlay/training/weights/heads/strong_ensemble_ft.pt (mirror)
 """
 import copy
 import os
@@ -24,7 +24,7 @@ import torch.nn.functional as F
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

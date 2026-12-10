@@ -2,14 +2,14 @@
 
 STRICT ZERO LEAKAGE:
   - Trains ONLY on:
-      1) Saved/ModelEval/data_train (6,000 stereo scenes with exact onset/offset/az/dist)
-      2) Saved/ModelEval/train_sfx/manifest.csv (split=='train') + 80% esc50_bg (with 20% Zero-Target bg/silence!)
+      1) HaloOverlay/training/data_train (6,000 stereo scenes with exact onset/offset/az/dist)
+      2) HaloOverlay/training/train_sfx/manifest.csv (split=='train') + 80% esc50_bg (with 20% Zero-Target bg/silence!)
       3) collect_train clean45 (537 UE clips, no halomix_)
   - Validates & calibrates per-class thresholds + Zero-Target sad_threshold ONLY on:
-      Saved/ModelEval/data_val (1,200 scenes) + held-out 20% esc50_bg (96 Zero-Target clips).
+      HaloOverlay/training/data_val (1,200 scenes) + held-out 20% esc50_bg (96 Zero-Target clips).
   - NEVER touches data_test2_*, collect_test, or collect_map!
 
-Saves full checkpoint to: Saved/ModelEval/weights/frame_stereo_seld.pt
+Saves full checkpoint to: HaloOverlay/training/weights/frame_stereo_seld.pt
 """
 import copy
 import json
@@ -29,7 +29,7 @@ import torchaudio.functional as AF
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

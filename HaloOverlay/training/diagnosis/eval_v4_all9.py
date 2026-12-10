@@ -23,7 +23,7 @@ import soundfile as sf
 import torch
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 TOOLS = ROOT / "HaloOverlay" / "tools"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))

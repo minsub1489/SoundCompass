@@ -26,7 +26,7 @@ from .frame_stereo_seld import (
 )
 
 BUNDLED_CKPT = Path(__file__).parent / "weights" / "frame_stereo_seld_v2.pt"
-FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights" / "frame_stereo_seld_v2.pt"
+FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights" / "frame_stereo_seld_v2.pt"
 
 
 class _MHSABlock(nn.Module):

@@ -6,7 +6,7 @@ Unfreezes ONLY audio_model.audio_encoder.layers[2:], norm, audio_projection, and
 Trained strictly on data_train (6,000) + collect_train clean45 (6x oversampled, no halomix_).
 Checkpointed strictly on data_val (0.5*top1 + 0.5*macro_f1).
 
-Saves: Saved/ModelEval/weights/clap_general_ft.pt
+Saves: HaloOverlay/training/weights/clap_general_ft.pt
 """
 import copy
 import json
@@ -23,7 +23,7 @@ import torch.nn.functional as F
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

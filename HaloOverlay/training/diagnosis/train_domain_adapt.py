@@ -12,7 +12,7 @@ Steps:
   3. Stage 2 (Native 7.1 UE Adaptation): fine-tunes `frame_surround71_seld.pt`
      (Frozen-BN) on 1:1 balanced `OnlineSynth2H(7.1)` + real 8ch UE (`surround71/collect_train`
      live 8ch windows + gap ZT negatives + `ue_solo2` 8ch pseudo-labels),
-     saving `Saved/ModelEval/weights/frame_surround71_seld_ue.pt`.
+     saving `HaloOverlay/training/weights/frame_surround71_seld_ue.pt`.
 
 STRICT ZERO LEAKAGE: never trains or calibrates on `surround71/collect_test`,
 `data_test2_*`, `data71`, or `collect_map`.
@@ -32,7 +32,7 @@ import torch.nn.functional as F
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

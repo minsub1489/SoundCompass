@@ -96,7 +96,7 @@ def test_frame_stereo_seld_trained_weights_and_cuda_graph():
     if not (BUNDLED_CKPT.is_file() or FALLBACK_CKPT.is_file()):
         pytest.skip("frame_stereo_seld.pt not trained yet")
 
-    ad_cpu = load_adapter("frame_stereo_seld", Path(__file__).resolve().parents[3] / "Saved" / "ModelEval", "cpu")
+    ad_cpu = load_adapter("frame_stereo_seld", Path(__file__).resolve().parents[3] / "HaloOverlay" / "training", "cpu")
     rng = np.random.default_rng(11)
     stereo = rng.normal(0, 0.2, (SR, 2)).astype(np.float32)
     out = ad_cpu.predict(stereo, SR)
@@ -150,7 +150,7 @@ def test_head_hybrid_seld_load_batch_silence_and_single_pass_pipeline():
         pytest.skip("frame_stereo_seld.pt not trained yet")
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    me = Path(__file__).resolve().parents[3] / "Saved" / "ModelEval"
+    me = Path(__file__).resolve().parents[3] / "HaloOverlay" / "training"
     ad = load_adapter("head_hybrid_seld", me, dev)
     assert hasattr(ad, "recommended_thresholds") and len(ad.recommended_thresholds) == 16
 

@@ -1,13 +1,23 @@
-# ModelEval (학습·평가 코드)
+# 모델 학습·평가 (`HaloOverlay/training`)
 
-게임 출력 오디오에서 소리 종류, 방위, 거리를 추정하는 모델을 같은 합성 데이터로 비교하고 학습하는 코드입니다. 후보 모델 조사는 `Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md`에 있습니다.
+게임 출력 오디오에서 소리 종류, 방위, 거리를 추정하는 모델을 같은 합성 데이터로 비교하고 학습하는 코드입니다. 분석기(`HaloOverlay/analyzer`)가 쓰는 모델은 모두 이 폴더의 스크립트로 만들었습니다. 후보 모델 조사는 `Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md`에 있습니다.
 
-이 폴더에는 코드와 결과 요약(`results*/COMPARISON*.md`, `diagnosis/*.json`)만 들어 있습니다. 데이터셋(약 19GB), 체크포인트(`weights/`, 약 6GB), 외부 모델 저장소(`repos/`)는 용량 때문에 저장소에 넣지 않았습니다. 스크립트는 작업 폴더 `Saved/ModelEval/`에서 데이터를 읽고 결과를 씁니다. 처음부터 다시 돌리려면 이 폴더 내용을 `Saved/ModelEval/`로 복사한 뒤 그곳에서 실행합니다. 두 폴더는 저장소 루트에서 깊이가 같아서 스크립트 안의 경로 계산이 그대로 맞습니다.
+스크립트는 이 폴더를 작업 폴더로 써서 데이터를 읽고 결과를 씁니다. 저장소에는 코드와 결과 종합표(`results*/COMPARISON*.md`, `diagnosis/*.json`)만 들어 있고, 아래 항목은 용량 때문에 넣지 않았습니다(`.gitignore` 참고).
+
+| 폴더 | 내용 | 크기 |
+|---|---|---|
+| `SoundTestSetup/` | 평가용 원본 효과음(CC0)과 출처 기록 | 약 0.9 GB |
+| `train_sfx/`, `data_train/`, `data_val/`, `data*/` | 학습용 효과음과 생성한 합성 장면 | 약 19 GB |
+| `real_game/` | 실제 게임 녹음(평가 전용) | 약 1 GB |
+| `weights/`, `hf-cache/` | 학습한 체크포인트와 사전학습 모델 캐시 | 약 9 GB |
+| `repos/` | 비교한 외부 모델 저장소 클론 | 약 0.4 GB |
+
+분석기는 `weights/`에 대용량 체크포인트가 있으면 그것을 쓰고, 없으면 저장소에 들어 있는 작은 가중치로 자동 전환합니다.
 
 ## 실행
 
 ```powershell
-cd Saved\ModelEval
+cd HaloOverlay\training
 .venv\Scripts\python gen_scenes.py --n 600 --seed 1234      # data\scenes\*.wav + data\labels.csv (약 20초)
 .venv\Scripts\python evaluate.py gcc_phat                   # results\gcc_phat\summary.md
 .venv\Scripts\python selftest.py                            # 지표와 기준선 검증

@@ -22,7 +22,7 @@ def head_model(dim: int, n_classes: int) -> torch.nn.Sequential:
 
 
 def _load_clap(ClapModel, ClapProcessor):
-    local_hub = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "hf-cache" / "hub"
+    local_hub = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "hf-cache" / "hub"
     if (local_hub / "models--laion--larger_clap_general").exists():
         try:
             return (

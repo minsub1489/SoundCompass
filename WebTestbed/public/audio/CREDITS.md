@@ -14,7 +14,7 @@
 | door_open | Door Opening Creaking | dleverett | https://freesound.org/people/dleverett/sounds/710510/ |
 | door_close | Old door close | kaszapatrik | https://freesound.org/people/kaszapatrik/sounds/361476/ |
 
-모두 CC0 1.0입니다. SoundCompass 저장소의 `Content/SoundTest/CREDITS.md`와 같은 원본입니다.
+모두 CC0 1.0입니다. SoundCompass 저장소의 `Game/Content/SoundTest/CREDITS.md`와 같은 원본입니다.
 
 ## 생성 음원
 

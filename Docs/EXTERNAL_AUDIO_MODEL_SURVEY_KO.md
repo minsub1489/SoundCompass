@@ -1,6 +1,6 @@
 # 게임 출력 오디오 분석용 후보 모델 조사
 
-작성일 2026-11-25. 목적은 게임 밖에서 시스템 출력(loopback)만 듣고 소리의 (a) 종류, (b) 방향, (c) 거리를 추정할 모델을 고르는 것입니다. 링크와 라이선스는 이 날짜에 각 저장소의 README, LICENSE 파일, Hugging Face 모델 카드를 직접 열어 확인했습니다. "미기재"는 해당 페이지에 적혀 있지 않다는 뜻입니다. 추론 속도는 아직 측정하지 않은 추정치이며, `Saved/ModelEval` 하네스로 실측해 갱신해야 합니다.
+작성일 2026-11-25. 목적은 게임 밖에서 시스템 출력(loopback)만 듣고 소리의 (a) 종류, (b) 방향, (c) 거리를 추정할 모델을 고르는 것입니다. 링크와 라이선스는 이 날짜에 각 저장소의 README, LICENSE 파일, Hugging Face 모델 카드를 직접 열어 확인했습니다. "미기재"는 해당 페이지에 적혀 있지 않다는 뜻입니다. 추론 속도는 아직 측정하지 않은 추정치이며, `HaloOverlay/training` 하네스로 실측해 갱신해야 합니다.
 
 ## 1. 전제와 판단 기준
 
@@ -8,7 +8,7 @@
 - 스테레오에서는 앞뒤 구분이 물리적으로 어렵습니다. 단순 패닝은 앞뒤 정보가 아예 없고, 바이노럴은 귓바퀴 스펙트럼 단서로만 앞뒤가 갈립니다. 이 단서는 게임마다 쓰는 HRTF가 달라서 학습 데이터와 어긋나기 쉽습니다. DCASE 2025 Task 3도 같은 이유로 방위를 정면 -90°~90°로 접어서 평가합니다.
 - 5.1/7.1 출력은 채널 간 게인 비로 360° 방위를 바로 풀 수 있습니다. 앞뒤 혼동이 구조적으로 사라지므로, 사용자가 Windows 출력을 7.1로 둘 수 있는 게임에서는 이 경로가 가장 확실합니다.
 - 실행 환경은 게임과 GPU를 공유하는 실시간 스트리밍입니다. 목표 지연은 청크당 100ms 안팎이고, 파라미터 수천만 개 이하의 CNN이 유리합니다. 이 PC의 실제 GPU는 RTX 4070 Ti SUPER 16GB이지만, 목표 사용자 환경(GTX급)을 기준으로 판단했습니다.
-- 소리 종류는 `Saved/SoundTestSetup/wav`의 실제 파일을 기준으로 정했습니다(14종: Gunshot, Explosion, Footstep, Reload, Vehicle, Voice, GlassBreak, Door, Dog, Throwable, Impact, Alarm, Fire, Item). Reload와 Vehicle 원샷은 원래 없어서 Freesound CC0로 16개를 추가했습니다(`Saved/ModelEval/extra_sfx/credits_freesound.json`).
+- 소리 종류는 `HaloOverlay/training/SoundTestSetup/wav`의 실제 파일을 기준으로 정했습니다(14종: Gunshot, Explosion, Footstep, Reload, Vehicle, Voice, GlassBreak, Door, Dog, Throwable, Impact, Alarm, Fire, Item). Reload와 Vehicle 원샷은 원래 없어서 Freesound CC0로 16개를 추가했습니다(`HaloOverlay/training/extra_sfx/credits_freesound.json`).
 
 ## 2. 소리 종류 분류 모델
 
@@ -70,13 +70,13 @@ DCASE 2025 Task 3 결과([과제 페이지](https://dcase.community/challenge202
 1. 종류: EfficientAT mn10_as (MIT, 4.88M, 32 kHz, 다운로드 약 20MB). 작은 크기에 AudioSet mAP 0.47이라 공유 GPU 실시간 조건에 가장 잘 맞습니다. 가중치 라이선스가 미기재라 상용 단계에서는 저자 확인이 필요하고, 막히면 가중치 라이선스가 CC BY 4.0으로 명시된 PANNs(MobileNetV2 또는 CNN14)로 바꿉니다. Reload처럼 AudioSet에 직접 대응이 없는 클래스는 임베딩 위에 작은 분류기를 학습하거나 CLAP zero-shot으로 보완합니다.
 2. 방향·거리 (a): DCASE 2025 stereo SELD baseline (MIT, 저장소에 체크포인트 포함, 크기 수 MB 추정). 스테레오 입력과 거리 출력을 기본으로 갖춘 유일한 상용 가능 공개 모델입니다. 클래스가 생활음이라 그대로 쓰기보다는 방위·거리 헤드의 기준 성능을 본 뒤, 이 저장소의 합성 데이터로 재학습하는 출발점으로 씁니다. 방위가 정면으로 접혀 나오므로 앞뒤 판단은 별도 처리(바이노럴 스펙트럼 단서 학습 또는 7.1 경로)가 필요합니다.
 3. 방향·거리 (b), 연구 비교용: Spatial-AST (가중치 CC BY-NC 4.0, 1.04GB). 바이노럴 입력으로 클래스, 방향, 거리를 한 번에 내는 유일한 공개 모델이라 "현재 공개 모델로 어디까지 되는가"의 상한을 재는 기준으로 씁니다. 비상용이고 무거워서 배포 후보는 아닙니다.
-4. 비ML 기준선: GCC-PHAT(ITD) + ILD. 하네스 검증용 첫 어댑터(`Saved/ModelEval/adapters/gcc_phat.py`)로 구현했습니다. 합성 600장면(904이벤트)에서 청크당 4.2ms, 단일 음원 기준 정면으로 접은 방위 오차 평균 14.3°, 앞뒤 혼동률 44%였습니다(예상대로 뒤쪽 음원은 앞으로 답함). 5.1/7.1 입력일 때의 채널 게인 역산은 렌더러가 다채널을 내지 못해 아직 구현하지 않았습니다.
+4. 비ML 기준선: GCC-PHAT(ITD) + ILD. 하네스 검증용 첫 어댑터(`HaloOverlay/training/adapters/gcc_phat.py`)로 구현했습니다. 합성 600장면(904이벤트)에서 청크당 4.2ms, 단일 음원 기준 정면으로 접은 방위 오차 평균 14.3°, 앞뒤 혼동률 44%였습니다(예상대로 뒤쪽 음원은 앞으로 답함). 5.1/7.1 입력일 때의 채널 게인 역산은 렌더러가 다채널을 내지 못해 아직 구현하지 않았습니다.
 
 가중치 다운로드는 1~3번을 모두 받을 때 약 1.1GB입니다(Spatial-AST 1.04GB가 대부분, EfficientAT mn10 약 20MB, DCASE 2025 베이스라인은 저장소 안의 체크포인트). 여기에 CUDA판 PyTorch 설치가 약 2.5~3GB 추가됩니다. 둘 다 5GB 기준 이하입니다.
 
 ## 7. 실측 결과 (합성 데이터, 2026-11-25)
 
-수업 과제 용도라 라이선스 제약을 빼고, 공개 가중치를 받을 수 있는 14개 어댑터를 모두 같은 데이터로 돌렸습니다. 전체 표는 `Saved/ModelEval/results/COMPARISON.md`에 있습니다. BEATs는 가중치가 OneDrive에만 있어서 빠졌고, BAST는 공개 가중치가 없어서 빠졌습니다.
+수업 과제 용도라 라이선스 제약을 빼고, 공개 가중치를 받을 수 있는 14개 어댑터를 모두 같은 데이터로 돌렸습니다. 전체 표는 `HaloOverlay/training/results/COMPARISON.md`에 있습니다. BEATs는 가중치가 OneDrive에만 있어서 빠졌고, BAST는 공개 가중치가 없어서 빠졌습니다.
 
 ### 테스트 기준
 
@@ -179,7 +179,7 @@ DCASE2025 스테레오 베이스라인 외에, FOA로 학습된 다중 트랙 SE
 
 ### 테스트 환경 수정 후 재평가 (v2, 2026-11-26)
 
-위 결과(v1)를 점검하다 테스트 환경의 문제를 찾아 고쳤습니다. 아래 v2 결과가 v1보다 우선합니다. 전체 표는 `Saved/ModelEval/results_v2/COMPARISON_v2.md`입니다.
+위 결과(v1)를 점검하다 테스트 환경의 문제를 찾아 고쳤습니다. 아래 v2 결과가 v1보다 우선합니다. 전체 표는 `HaloOverlay/training/results_v2/COMPARISON_v2.md`입니다.
 
 | 문제 (v1) | 수정 (v2) |
 |---|---|
@@ -258,6 +258,6 @@ v3 결과에 따라 Thud·Scrape를 다시 Impact로 합치고, Throwable 분할
 
 ## 8. 한계와 남은 확인
 
-- 위 성능 수치는 각 논문과 README의 자체 데이터 결과입니다. 게임 오디오에서의 성능은 `Saved/ModelEval` 합성 데이터와 실제 게임 녹음으로 따로 재야 합니다.
+- 위 성능 수치는 각 논문과 README의 자체 데이터 결과입니다. 게임 오디오에서의 성능은 `HaloOverlay/training` 합성 데이터와 실제 게임 녹음으로 따로 재야 합니다.
 - 2~5절 표의 속도는 조사 시점의 추정치이고, 실측값은 7절에 있습니다.
 - EfficientAT, BEATs, YAMNet, MS CLAP, PSELDNets 가중치는 코드 라이선스와 별도로 가중치 라이선스가 적혀 있지 않습니다. 또 AudioSet으로 학습한 가중치는 원본 YouTube 데이터의 권리 문제가 남아 있어, 상용 배포 전에는 법무 확인이 필요합니다.

@@ -1,7 +1,7 @@
 """M3: Train Native 7.1 (8ch) Frame-Level 360-deg SELD (`frame_surround71_seld`).
 
 CRITICAL ZERO LEAKAGE (`data71` purity):
-  - `Saved/ModelEval/data71` was generated from SoundTestSetup (`catalog="test"`).
+  - `HaloOverlay/training/data71` was generated from SoundTestSetup (`catalog="test"`).
   - Therefore this script trains STRICTLY on `OnlineSynth2H(split="train", layout="7.1")`
     (using ONLY `train_sfx split=="train"` + 80% `esc50_bg` at 2.0 h/epoch = 7,200 s/epoch).
   - NEVER touches `collect_train`, `data_train`, `SoundTestSetup`, `data71`, or `split=="test"`.
@@ -9,7 +9,7 @@ CRITICAL ZERO LEAKAGE (`data71` purity):
     `OnlineSynth2H(split="val", layout="7.1")` (1,200 held-out val scenes incl. 15% Zero-Target).
 
 Saves:
-  Saved/ModelEval/weights/frame_surround71_seld.pt
+  HaloOverlay/training/weights/frame_surround71_seld.pt
 """
 import copy
 import os
@@ -23,7 +23,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

@@ -71,10 +71,10 @@ def spread_71(stereo):
 SCENE_S = 4.5
 MAX_EVENT_S = 3.0
 REF_RMS_DBFS = -26.0  # every dry clip is normalised to this active-RMS level at 1 m before spatialisation
-SOUNDTEST = HERE.parent / "SoundTestSetup"
+SOUNDTEST = HERE / "SoundTestSetup"
 DIST_BINS = {"near": (1.0, 5.0), "mid": (5.0, 15.0), "far": (15.0, 34.0)}
 
-# Saved/SoundTestSetup/wav manifest category -> evaluation class (None = background only)
+# HaloOverlay/training/SoundTestSetup/wav manifest category -> evaluation class (None = background only)
 CATEGORY_TO_CLASS = {
     "Gunshot": "Gunshot", "Explosion": "Explosion", "Footstep": "Footstep", "Conversation": "Voice",
     "Dog": "Dog", "Door": "Door", "Alarm": "Alarm", "Item": "Item", "Throw": None,

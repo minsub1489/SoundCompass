@@ -16,7 +16,7 @@ import pandas as pd
 import soundfile as sf
 
 AN = Path(__file__).resolve().parents[5] / "HaloOverlay" / "analyzer"
-ME = AN.parents[1] / "Saved" / "ModelEval"
+ME = AN.parents[1] / "HaloOverlay" / "training"
 sys.path.insert(0, str(AN))
 from halo_analyzer.adapters import load_adapter  # noqa: E402
 from halo_analyzer.audio import Windower  # noqa: E402

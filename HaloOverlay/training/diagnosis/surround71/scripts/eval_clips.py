@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "HaloOverlay" / "analyzer"))
 from halo_analyzer.adapters import class_scores, load_adapter  # noqa: E402
 
 clf_name, splits = sys.argv[1], sys.argv[2:] or ["test"]
-clf = load_adapter(clf_name, ROOT / "Saved" / "ModelEval", "cuda")
+clf = load_adapter(clf_name, ROOT / "HaloOverlay" / "training", "cuda")
 base = Path(__file__).resolve().parents[1]
 for split in splits:
     d = pd.read_csv(base / f"collect_{split}" / "labels.csv")

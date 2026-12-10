@@ -1,5 +1,5 @@
 {
-  "cc0Root": "C:/Users/Home/Documents/Github/SoundCompass/Saved/SoundTestSetup/wav",
+  "cc0Root": "../HaloOverlay/training/SoundTestSetup/wav",
   "items": [
     {
       "id": "player_rifle_shot",

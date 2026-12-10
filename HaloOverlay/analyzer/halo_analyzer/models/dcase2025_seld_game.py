@@ -16,7 +16,7 @@ import torchaudio.transforms as AT
 SR = 24000
 TRACKS = 3
 BUNDLED_CKPT = Path(__file__).parent / "weights" / "dcase2025_seld_game.pt"
-FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights" / "dcase2025_seld_game.pt"
+FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights" / "dcase2025_seld_game.pt"
 
 
 class _ConvBlock(nn.Module):

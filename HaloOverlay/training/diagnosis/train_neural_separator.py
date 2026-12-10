@@ -1,13 +1,13 @@
 """Stage 2: Train Stereo-Aware Lightweight SuDoRM-RF 3-Stem Separator (32 kHz).
 
 STRICT ZERO LEAKAGE:
-  - Trains ONLY on Saved/ModelEval/train_sfx/manifest.csv where split == 'train' + esc50_bg noise.
+  - Trains ONLY on HaloOverlay/training/train_sfx/manifest.csv where split == 'train' + esc50_bg noise.
   - Selects checkpoints ONLY on held-out split == 'val' mixtures (4 categories: 2-src same-dir,
     2-src diff-dir, 3-src, and 1-src clean passthrough).
   - NEVER touches split == 'test', data_test2_*, collect_test, or collect_map.
 
 Saves:
-  Saved/ModelEval/weights/neural_sep_3stem.pt
+  HaloOverlay/training/weights/neural_sep_3stem.pt
   HaloOverlay/analyzer/halo_analyzer/models/weights/neural_sep_3stem.pt (< 10 MB)
 """
 import itertools
@@ -27,7 +27,7 @@ import torch.nn.functional as F
 import torchaudio.functional as AF
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 sys.path.insert(0, str(AN))
 

@@ -1,6 +1,6 @@
 """High-accuracy GPU dual-backbone classifier (fine-tuned EfficientAT mn10 + fine-tuned CLAP HTSAT).
 
-Loads fine-tuned checkpoints from Saved/ModelEval/weights/{efficientat_mn10_ft.pt,clap_general_ft.pt}
+Loads fine-tuned checkpoints from HaloOverlay/training/weights/{efficientat_mn10_ft.pt,clap_general_ft.pt}
 combined with the compact bundled GatedFusionHead (weights/gpu_ensemble_ft.pt, 5.0 MB).
 Falls back cleanly to base mn10_as + CLAP + bundled weights/fusion_clap_eat.pt if fine-tuned
 backbone checkpoints are not present on disk.
@@ -26,7 +26,7 @@ CLAP_MAX_SAMPLES = 480000
 WEIGHTS_DIR = Path(__file__).parent / "weights"
 ENSEMBLE_HEAD = WEIGHTS_DIR / "gpu_ensemble_ft.pt"
 FALLBACK_HEAD = WEIGHTS_DIR / "fusion_clap_eat.pt"
-DEFAULT_FT_DIR = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights"
+DEFAULT_FT_DIR = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights"
 
 
 def _eat_head_model(dim: int, n_classes: int) -> nn.Sequential:

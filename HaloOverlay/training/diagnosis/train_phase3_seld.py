@@ -1,7 +1,7 @@
 """Track 3: Fine-tune DCASE 2025 stereo SELD baseline (SELDModel) on 6,000 game stereo scenes.
 
 Saves checkpoint (< 10 MB) to:
-  Saved/ModelEval/weights/dcase2025_seld_game.pt
+  HaloOverlay/training/weights/dcase2025_seld_game.pt
 Evaluates on data_test2_binaural, data_test2_pan, and data_test2_sadie (single & multi) vs gcc_phat & pretrained dcase2025_seld.
 """
 import itertools
@@ -20,7 +20,7 @@ import torchaudio.functional as AF
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 sys.path.insert(0, str(AN))
 sys.path.insert(0, str(ME))

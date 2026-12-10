@@ -44,7 +44,7 @@ SOFTWARE.
 ### 게임 데이터 헤드
 
 - 파일: `HaloOverlay/analyzer/halo_analyzer/models/weights/efficientat_mn10_game.pt`(약 1 MB). 이 프로젝트에서 학습해 저장소에 포함했습니다.
-- 학습 코드는 저장소에 커밋되지 않은 `Saved/ModelEval/diagnosis/train_game_head.py`에 있었고, `Saved/`는 Git 추적 대상이 아닙니다. 어댑터 설명은 "공개 장면과 언리얼로 렌더한 게임 소리"로 학습했다고 적고 있습니다.
+- 학습 코드는 저장소에 커밋되지 않은 `HaloOverlay/training/diagnosis/train_game_head.py`에 있었고, `Game/Saved/`는 Git 추적 대상이 아닙니다. 어댑터 설명은 "공개 장면과 언리얼로 렌더한 게임 소리"로 학습했다고 적고 있습니다.
 - 학습 데이터 출처는 `Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md`의 "게임 소리로 학습한 분류 헤드" 절에 FSD50K, ESC-50, UrbanSound8K, Epidemic Sound·Sonniss 효과음, Freesound CC0, HF 총성 데이터로 적혀 있습니다. 데이터셋별 라이선스와 표기 의무는 저장소에 정리되어 있지 않습니다. **확인 필요**
 - 학습 클립 목록과 원본 파일은 저장소에 포함되어 있지 않습니다.
 - 실험 결과와 데이터 설명은 `Docs/MODEL_EXPERIMENTS_KO.pdf`에 있습니다.
@@ -85,14 +85,14 @@ SOFTWARE.
 
 `HaloOverlay/overlay/icons/`의 PNG 8개는 `HaloOverlay/tools/export_icons.py`로 언리얼 에셋 `/Game/Ariel_NewMaterial/Ariel_{Airplane,Bullet,Door,Footprint,GlassBreak,Grenade,Throw,Wheel}`을 내보낸 것입니다.
 
-- 원본 에셋 위치: `Content/Ariel_NewMaterial/`
+- 원본 에셋 위치: `Game/Content/Ariel_NewMaterial/`
 - `Docs/SOUND_VISUALIZATION_KO.md`는 이 에셋들을 `AHNINTAE`에서 원본 그대로 가져왔다고 적고 있습니다.
 - 아이콘 제작자, 원본 출처, 라이선스는 저장소에 기록되어 있지 않습니다. **확인 필요**
 - 저장소에 포함된 파일은 위 8개 PNG입니다. 언리얼 원본 `.uasset`은 게임 프로젝트 에셋입니다.
 
 ## 프로젝트 음원
 
-`Content/SoundTest/CREDITS.md`는 게임 안 사운드 테스트 맵에 쓴 음원과 Poly Haven 텍스처의 출처를 기록합니다. 이 음원들은 HaloOverlay가 실행할 때 쓰는 파일이 아닙니다. 모델 학습 데이터의 출처는 위 "게임 데이터 헤드" 절과 `Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md`를 따로 봅니다.
+`Game/Content/SoundTest/CREDITS.md`는 게임 안 사운드 테스트 맵에 쓴 음원과 Poly Haven 텍스처의 출처를 기록합니다. 이 음원들은 HaloOverlay가 실행할 때 쓰는 파일이 아닙니다. 모델 학습 데이터의 출처는 위 "게임 데이터 헤드" 절과 `Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md`를 따로 봅니다.
 
 ## 실행 환경 의존성
 

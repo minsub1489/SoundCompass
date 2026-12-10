@@ -6,8 +6,8 @@ Saved/
 Build/
 
 # Plugin generated folders (project plugins)
-Plugins/*/Binaries/
-Plugins/*/Intermediate/
+Game/Plugins/*/Binaries/
+Game/Plugins/*/Intermediate/
 
 # Visual Studio / Rider / VS Code
 .vs/

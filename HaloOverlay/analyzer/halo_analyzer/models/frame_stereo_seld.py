@@ -26,7 +26,7 @@ TARGET_SAMPLES = SR
 N_FRAMES = 20  # 50 ms/frame over 1.0 s
 
 BUNDLED_CKPT = Path(__file__).parent / "weights" / "frame_stereo_seld.pt"
-FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights" / "frame_stereo_seld.pt"
+FALLBACK_CKPT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights" / "frame_stereo_seld.pt"
 
 
 class StereoSpatialExtractor(nn.Module):

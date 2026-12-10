@@ -12,12 +12,12 @@ import torchaudio.functional as AF
 ROOT = Path(__file__).resolve().parents[3]
 AN = ROOT / "HaloOverlay" / "analyzer"
 sys.path.insert(0, str(AN))
-sys.path.insert(0, str(ROOT / "Saved" / "ModelEval"))
+sys.path.insert(0, str(ROOT / "HaloOverlay" / "training"))
 from adapters._common import CLASSES  # noqa: E402
 from halo_analyzer.models.efficientat.model import get_model  # noqa: E402
 from halo_analyzer.models.efficientat.preprocess import AugmentMelSTFT  # noqa: E402
 
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 SR = 32000
 dev = "cuda"
 

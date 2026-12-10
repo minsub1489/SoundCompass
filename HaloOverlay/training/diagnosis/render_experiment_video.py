@@ -30,7 +30,7 @@ if str(ANALYZER_PKG) not in sys.path:
 from halo_analyzer.adapters import load_adapter  # noqa: E402
 from halo_analyzer.pipeline import Analyzer, AnalyzerConfig  # noqa: E402
 
-EVAL_DIR = REPO_ROOT / "Saved" / "ModelEval"
+EVAL_DIR = REPO_ROOT / "HaloOverlay" / "training"
 TEST_DIR = EVAL_DIR / "diagnosis" / "surround71" / "collect_test"
 WAV_PATH = TEST_DIR / "loopback.wav"
 WAV_META = TEST_DIR / "loopback.wav.json"

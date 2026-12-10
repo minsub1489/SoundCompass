@@ -95,7 +95,7 @@ WAV의 채널 수가 경로를 정합니다. 6채널은 5.1, 8채널은 7.1 서�
 | `--input` | `loopback` | `loopback` 또는 WAV 파일 경로입니다. WAV는 실시간 속도로 재생합니다. |
 | `--classifier` | `head_efficientat_mn10_game` | 소리 종류를 정하는 어댑터입니다. 저장소에 포함된 기본 헤드를 씁니다. |
 | `--spatial` | `gcc_phat` | 방향을 정하는 어댑터입니다. `none`이면 방향을 내지 않습니다. 분류기와 같은 이름을 주면 한 번만 불러옵니다. |
-| `--modeleval` | `<저장소>/Saved/ModelEval` | 저장소에 없는 실험 어댑터를 불러올 경로입니다. 기본 어댑터에는 쓰이지 않습니다. |
+| `--modeleval` | `<저장소>/HaloOverlay/training` | 저장소에 없는 실험 어댑터를 불러올 경로입니다. 기본 어댑터에는 쓰이지 않습니다. |
 | `--device` | `auto` | `auto`, `cuda`, `cpu` 중 하나입니다. `auto`는 torch가 있고 CUDA가 되면 `cuda`를 씁니다. |
 | `--ports` | `47800` | 쉼표로 구분한 UDP 포트 목록입니다. 오버레이와 기록 도구에 동시에 보낼 수 있습니다. |
 | `--config` | `HaloOverlay/analyzer/analyzer.json` | 분석기 설정 파일입니다. |
@@ -215,7 +215,7 @@ SoundCompass.ExternalOverlayPorts 47800,47801
 
 ## 테스트
 
-분석기 테스트는 GPU와 torch 없이 대부분 돌아갑니다. `Saved/ModelEval`이 없는 작업 트리에서는 내장 헤드와 실험 어댑터를 비교하는 테스트 1개를 건너뜁니다. 통합 기준 결과는 78 passed, 1 skipped입니다.
+분석기 테스트는 GPU와 torch 없이 대부분 돌아갑니다. `HaloOverlay/training`이 없는 작업 트리에서는 내장 헤드와 실험 어댑터를 비교하는 테스트 1개를 건너뜁니다. 통합 기준 결과는 78 passed, 1 skipped입니다.
 
 ```powershell
 py -3.12 -m pytest HaloOverlay/analyzer -q
@@ -252,7 +252,7 @@ $p.ExitCode
 - 헤드는 공개 장면과 언리얼로 렌더한 게임 소리로 학습했습니다. 데이터 출처와 라이선스 확인 상태는 [제3자 고지](THIRD_PARTY_NOTICES.md)와 [모델 실험 보고서](../Docs/MODEL_EXPERIMENTS_KO.pdf), [모델 조사](../Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md)에 정리했습니다.
 - 구현 주석 기준 추론 비용은 1초 창 하나에 CUDA 약 17 ms, CPU 약 40 ms입니다. EfficientAT은 1초 입력을 10초로 0 패딩하므로 홉마다 10초 길이를 추론합니다. 이 수치는 저장소에 벤치마크로 남아 있지 않습니다.
 - 방향 기본값 `gcc_phat`은 학습 모델이 아니라 ITD/ILD 기준선입니다. 스테레오에서 앞뒤를 구분하지 못해 방위를 앞쪽 반원(-90°~90°)으로 접고 `fb`를 0으로 보냅니다. 진폭 패닝 스테레오에서는 레벨 차이로 좌우를 읽습니다. 거리는 장면 레벨로 맞춘 근사식이라 게임마다 보정이 필요합니다.
-- `--modeleval`로 `Saved/ModelEval`의 실험 어댑터를 불러올 수 있습니다. 이 폴더는 저장소에 포함되지 않습니다.
+- `--modeleval`로 `HaloOverlay/training`의 실험 어댑터를 불러올 수 있습니다. 이 폴더는 저장소에 포함되지 않습니다.
 
 ## 문제 해결
 

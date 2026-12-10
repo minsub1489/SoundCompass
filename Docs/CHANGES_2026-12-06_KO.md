@@ -129,10 +129,10 @@
 
 | 모듈 | 실행 명령 / 테스트 대상 | 결과 |
 | --- | --- | --- |
-| `HaloOverlay/analyzer` | `pytest HaloOverlay/analyzer -q -rs` (기존 + 신규 `test_upgrades.py` 10개) | **87 passed, 2 skipped** (`Saved/ModelEval`, Windows Core Audio) |
+| `HaloOverlay/analyzer` | `pytest HaloOverlay/analyzer -q -rs` (기존 + 신규 `test_upgrades.py` 10개) | **87 passed, 2 skipped** (`HaloOverlay/training`, Windows Core Audio) |
 | `HaloOverlay/tools` | `unittest discover -s HaloOverlay/tools` (기존 + `dist_bin`/2단계/런처 테스트) | **12 passed (OK)** |
 | `HaloOverlay/overlay` (C++20) | `clang++ -std=c++20 -Wall -Wextra` (`test_protocol`, `test_geometry`, `test_scene`) | **전항목 PASS (경고 0)** |
-| UE 독립 C++ 테스트 | `Tests/signal_analysis_test.cpp`, `Tests/sound_presentation_test.cpp` | **47 + 32 checks PASS** |
+| UE 독립 C++ 테스트 | `Game/Tests/signal_analysis_test.cpp`, `Game/Tests/sound_presentation_test.cpp` | **47 + 32 checks PASS** |
 | `WebTestbed` | `npm test` (Vitest 13개 파일) & `npm run build` (Vite 프로덕션 번들) | **69 passed / 빌드 성공** |
 
 ---

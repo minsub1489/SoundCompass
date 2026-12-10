@@ -2,7 +2,7 @@
 
 Trained ONLY on data_train (j3) + collect_train clean45 (j10, no halomix_).
 Checkpointed ONLY on data_val (0.5 * top1 + 0.5 * macro_f1). Never touches test splits during training.
-Saves: Saved/ModelEval/weights/heads/fusion_clap_eat.pt (and compact copy to HaloOverlay/analyzer/.../weights/).
+Saves: HaloOverlay/training/weights/heads/fusion_clap_eat.pt (and compact copy to HaloOverlay/analyzer/.../weights/).
 """
 import copy
 import json
@@ -20,7 +20,7 @@ import torchaudio.functional as AF
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

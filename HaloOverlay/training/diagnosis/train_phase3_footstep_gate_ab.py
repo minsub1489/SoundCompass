@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "Saved" / "ModelEval" / "diagnosis"))
+sys.path.insert(0, str(ROOT / "HaloOverlay" / "training" / "diagnosis"))
 
 from train_phase3_footstep_gate import (  # noqa: E402
     AN,

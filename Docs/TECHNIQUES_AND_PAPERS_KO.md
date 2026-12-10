@@ -1,6 +1,6 @@
 # SoundCompass 사용 기법·모델·논문 총정리 가이드
 
-> **대상 범위**: Unreal Engine 5.8 C++ 인게임 시각화(`Source/SoundCompass/`), 네이티브 Direct3D 11/Direct2D 외부 오버레이(`HaloOverlay/overlay/`), Python 3.12 실시간 오디오 분석기 및 2026 SELD/분류/음원분리 파이프라인(`HaloOverlay/analyzer/`), 그리고 본 프로젝트에서 참조·적용·검증한 논문 **28편(로컬 PDF 완비)** 및 **4편의 고전 표준 문헌**.
+> **대상 범위**: Unreal Engine 5.8 C++ 인게임 시각화(`Game/Source/SoundCompass/`), 네이티브 Direct3D 11/Direct2D 외부 오버레이(`HaloOverlay/overlay/`), Python 3.12 실시간 오디오 분석기 및 2026 SELD/분류/음원분리 파이프라인(`HaloOverlay/analyzer/`), 그리고 본 프로젝트에서 참조·적용·검증한 논문 **28편(로컬 PDF 완비)** 및 **4편의 고전 표준 문헌**.
 >
 > 모든 다운로드 논문 PDF는 [`Docs/papers/`](./papers/) 디렉터리에 보관되어 있으며, 본 문서의 각 절 및 마지막 카탈로그 표에서 원문 PDF로 바로 열 수 있습니다.
 
@@ -33,7 +33,7 @@ flowchart LR
 - **구현 위치**:
   - [`HaloOverlay/analyzer/halo_analyzer/models/eat_backbone.py`](../HaloOverlay/analyzer/halo_analyzer/models/eat_backbone.py) (`EatMelFrontend`, `AltAttention`, `AttentiveTokenPool`, `apply_eat_lora`, `load_eat_from_snapshot`)
   - [`HaloOverlay/analyzer/halo_analyzer/models/head_strong_ensemble.py`](../HaloOverlay/analyzer/halo_analyzer/models/head_strong_ensemble.py)
-  - 로컬 가중치: `Saved/ModelEval/weights/eat_strong_ft.pt` (112.9 MB, gitignored)
+  - 로컬 가중치: `HaloOverlay/training/weights/eat_strong_ft.pt` (112.9 MB, gitignored)
 - **실측 성능**: RTX 4070 Ti SUPER 기준 BF16 + `F.scaled_dot_product_attention` 프로브에서 `k=1` 1.0초 창 **`11.07 ms`, 1,198 MB VRAM**(예산 ≤ 15 ms, ≤ 4 GB 통과). 2시간 온라인 합성 + `data_train` + UE 파인튜닝으로 `data_val` Top-1 **`0.6558`**, Macro-F1 **`0.5474`** 달성.
 
 ### 1.2 EfficientAT (`mn10_as` 4.88M & `mn40_as_ext` 68M) + Frozen-BN 규칙
@@ -132,7 +132,7 @@ flowchart LR
 
 ### 4.2 트래킹(`Tracker`), 거리 추정(`LevelDistance`) & GPU 가속 (`SDPA` + `CUDAGraph`)
 - **트래킹·거리 ([`tracker.py`](../HaloOverlay/analyzer/halo_analyzer/tracker.py), [`distance.py`](../HaloOverlay/analyzer/halo_analyzer/distance.py))**: 동일 클래스·`±20°` 이내 최근접 매칭 + `grace_hops=2` ID 유지를 적용하고, 모델 `dist_m`이 없을 때는 클래스별 180초 롤링 `95th percentile` 피크 대비 상대 dB(`near <= 6 dB`, `mid <= 18 dB`)로 시스템 볼륨에 무관한 거리를 추정합니다.
-- **GPU 추론 가속 ([`v4_all9_ab.json`](../Saved/ModelEval/diagnosis/v4_all9_ab.json))**:
+- **GPU 추론 가속 ([`v4_all9_ab.json`](../HaloOverlay/training/diagnosis/v4_all9_ab.json))**:
   - Windows 환경에 `triton`이 없어 `torch.compile(backend="inductor")` 대신 **`F.scaled_dot_product_attention` + 수동 `torch.cuda.CUDAGraph` (`k=1..3`)** vs `torch.compile(backend="cudagraphs")`를 비교했습니다.
   - 수동 `CUDAGraph`가 **수치 오차 `0.0` (완전 일치)**으로 가장 빨랐습니다: `head_strong_ensemble` **`23.18 → 9.11 ms` (2.54x)**, `frame_stereo_seld_v2` **`15.30 → 3.97 ms` (3.86x)**, `spatial_tse` **`5.21 → 3.19 ms` (1.63x)**.
 
@@ -154,7 +154,7 @@ flowchart LR
 
 | 계층 | 적용 기법 | 핵심 구현 및 검증 효과 |
 |---|---|---|
-| **UE 5.8 C++ 오디오/UI** (`Source/SoundCompass/`) | 오디오 스레드/게임 스레드 분리 & **30 Hz 위젯 스로틀링** | `USoundHaloWidget`, `SoundVisualizationSubsystem`에서 매 프레임 과부하 방지 및 `FSender::~FSender()` 안전 해제 |
+| **UE 5.8 C++ 오디오/UI** (`Game/Source/SoundCompass/`) | 오디오 스레드/게임 스레드 분리 & **30 Hz 위젯 스로틀링** | `USoundHaloWidget`, `SoundVisualizationSubsystem`에서 매 프레임 과부하 방지 및 `FSender::~FSender()` 안전 해제 |
 | **UE Raycast Occlusion** | 경로 차단 조기 프루닝 & **음량 35% + LPF 1,500 Hz (0.15 s 보간)** | `GetSourceFrames` 레이캐스트 최적화로 CPU 부하 절감 (`UE 5.8.3 Editor` 빌드·`47+32` 단위 테스트 0 경고 통과) |
 | **Native D3D11/D2D Overlay** (`HaloOverlay/overlay/`) | **DXGI Waitable Swap Chain** (`DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT`) + **D2D 정적 링 지오메트리 & `IDWriteTextLayout` 캐시** | 입력/렌더 지연 최소화, 다중 모니터 DPI 변경(`WM_DPICHANGED`/`MonitorRect(0)`) 및 D3D11/D2D Device-Lost 자동 복구 (`ctest 6/6, 49 subtests` 통과) |
 
@@ -213,4 +213,4 @@ flowchart LR
   ```powershell
   .\HaloOverlay\analyzer\.venv\Scripts\python.exe -m halo_analyzer --input loopback --classifier head_strong_hybrid_seld --spatial head_strong_hybrid_seld --streaming --causal-frames 4 --hop 0.05
   ```
-- **로컬 전용 대형 체크포인트 유무**: 저장소에는 `< 15 MB` 가중치([`HaloOverlay/analyzer/halo_analyzer/models/weights/`](../HaloOverlay/analyzer/halo_analyzer/models/weights/))만 포함되며, `Saved/ModelEval/weights/`의 대용량 체크포인트(`eat_strong_ft.pt`, `efficientat_mn40_ft.pt`, `frame_stereo_seld*.pt`, `frame_surround71_seld*.pt`, `jss_sep_sed.pt`, `spatial_tse.pt`)가 없는 클린 체크아웃에서는 추적 가중치 및 DSP/물리 폴백 모드로 안전하게 동작합니다.
+- **로컬 전용 대형 체크포인트 유무**: 저장소에는 `< 15 MB` 가중치([`HaloOverlay/analyzer/halo_analyzer/models/weights/`](../HaloOverlay/analyzer/halo_analyzer/models/weights/))만 포함되며, `HaloOverlay/training/weights/`의 대용량 체크포인트(`eat_strong_ft.pt`, `efficientat_mn40_ft.pt`, `frame_stereo_seld*.pt`, `frame_surround71_seld*.pt`, `jss_sep_sed.pt`, `spatial_tse.pt`)가 없는 클린 체크아웃에서는 추적 가중치 및 DSP/물리 폴백 모드로 안전하게 동작합니다.

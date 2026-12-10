@@ -1,7 +1,7 @@
 """Strongest Tier Classifier (`head_strong_ensemble`): EAT-large (LoRA+2blks) + EfficientAT mn40_as_ext + GatedFusionHead.
 
 Loads compact GatedFusionHead (`weights/strong_ensemble_ft.pt`, < 10 MB) and fine-tuned deltas from
-`Saved/ModelEval/weights/{eat_strong_ft.pt, efficientat_mn40_ft.pt}`, running BF16 inference with
+`HaloOverlay/training/weights/{eat_strong_ft.pt, efficientat_mn40_ft.pt}`, running BF16 inference with
 FP32 mel/fbank frontends and optional CUDA Graphs for <= 25 ms/hop on CUDA.
 """
 import os
@@ -28,9 +28,9 @@ TARGET_SAMPLES = SR
 
 WEIGHTS_DIR = Path(__file__).parent / "weights"
 BUNDLED_HEAD = WEIGHTS_DIR / "strong_ensemble_ft.pt"
-FALLBACK_DIR = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "weights"
+FALLBACK_DIR = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "weights"
 FALLBACK_HEAD = FALLBACK_DIR / "heads" / "strong_ensemble_ft.pt"
-HF_CACHE_DEFAULT = Path(__file__).resolve().parents[4] / "Saved" / "ModelEval" / "hf-cache"
+HF_CACHE_DEFAULT = Path(__file__).resolve().parents[4] / "HaloOverlay" / "training" / "hf-cache"
 
 
 def _find_eat_large_snapshot() -> Path:

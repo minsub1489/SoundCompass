@@ -2,7 +2,7 @@
 
 Combines:
   - Physics 360-deg localization + separation: `surround_peaks` + `separate_surround_tf` / `steer`
-  - Strong AI classification: `head_strong_ensemble` (batched across peaks; falls back to `head_efficientat_mn10_game` if local Saved/ weights are absent)
+  - Strong AI classification: `head_strong_ensemble` (batched across peaks; falls back to `head_efficientat_mn10_game` if local HaloOverlay/training/weights are absent)
   - Optional `frame_surround71_seld` (`frame_surround71_seld_ue.pt` preferred when available): Zero-Target SAD gating and per-class metric distance (m)
 """
 from pathlib import Path
@@ -14,7 +14,7 @@ from ..separation import separate_surround_tf
 from ..surround import layout_for, steer, surround_peaks
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-UE_SELD_CKPT = REPO_ROOT / "Saved" / "ModelEval" / "weights" / "frame_surround71_seld_ue.pt"
+UE_SELD_CKPT = REPO_ROOT / "HaloOverlay" / "training" / "weights" / "frame_surround71_seld_ue.pt"
 
 
 class Adapter:

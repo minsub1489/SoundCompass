@@ -1,7 +1,7 @@
 """Exp B: End-to-end fine-tuning of EfficientAT mn10 (fixing old finetune collapse).
 
 Fixes applied:
-  1. Initialize MLP head from Saved/ModelEval/weights/heads/efficientat_mn10_game.pt.
+  1. Initialize MLP head from HaloOverlay/training/weights/heads/efficientat_mn10_game.pt.
   2. Freeze ALL BatchNorm2d running stats & affine params (.eval() + requires_grad_(False));
      unfreeze only upper conv stages features[11..16] + head.
   3. Online data augmentation over all 6,000 data_train scenes + balanced oversampled collect_train clean45
@@ -9,7 +9,7 @@ Fixes applied:
   4. Differential LR (backbone 3e-5, head 3e-4), Cosine LR, AMP FP16, grad clip 1.0, EMA,
      checkpoint selected strictly on data_val (0.5*top1 + 0.5*macro_f1).
 
-Saves full checkpoint to: Saved/ModelEval/weights/efficientat_mn10_ft.pt
+Saves full checkpoint to: HaloOverlay/training/weights/efficientat_mn10_ft.pt
 """
 import copy
 import json
@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import torchaudio.transforms as AT
 
 ROOT = Path(__file__).resolve().parents[3]
-ME = ROOT / "Saved" / "ModelEval"
+ME = ROOT / "HaloOverlay" / "training"
 AN = ROOT / "HaloOverlay" / "analyzer"
 os.environ.setdefault("HF_HOME", str(ME / "hf-cache"))
 

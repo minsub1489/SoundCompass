@@ -1,4 +1,4 @@
-"""The model interface: any Saved/ModelEval adapter plugs in unchanged.
+"""The model interface: any HaloOverlay/training adapter plugs in unchanged.
 
 An adapter is `adapters/<name>.py` with `Adapter(device)` and `predict(audio, sr)`:
   audio   float32 [samples, channels] at the device rate (usually 48 kHz); the adapter resamples itself.
