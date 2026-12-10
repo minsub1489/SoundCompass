@@ -7,7 +7,7 @@ add_compile_options(/W4 /utf-8 /permissive-)
 add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 
 # Engine-independent headers shared with the in-game halo (SoundPresentation.h, SoundImportancePolicy.h).
-set(UE_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/../../Source/SoundCompass/SoundVisualization)
+set(UE_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/../../Game/Source/SoundCompass/SoundVisualization)
 
 add_library(halo_core STATIC
     src/Protocol.cpp
