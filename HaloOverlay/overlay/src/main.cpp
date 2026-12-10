@@ -423,7 +423,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
         // Drop tracks whose fade ended even when the sender has gone quiet.
         scene.Tick(now);
 
-        const bool idle = !visible || scene.Idle(now);
+        const bool idle = !visible || (scene.Idle(now) && std::abs(params.pitchDegrees - targetPitch) < 0.01f);
         // DPI changes and monitor resizes arrive asynchronously: re-read both every frame.
         params.sizePixels = window.SizePixels();
         params.dpiScale = static_cast<float>(GetDpiForWindow(window.Hwnd())) / 96.0f;
