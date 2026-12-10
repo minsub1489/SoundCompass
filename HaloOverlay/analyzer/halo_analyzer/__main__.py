@@ -312,7 +312,7 @@ def main(argv=None) -> int:
     windower = Windower(hop_s=config.hop_s)
     with Sender(ports) as sender:
         try:
-            process_stream(source, windower, analyzer, sender)
+            process_stream(source, windower, analyzer, sender, rewind_s=float("inf") if args.input == "loopback" else None)
         except KeyboardInterrupt:
             pass
         finally:
