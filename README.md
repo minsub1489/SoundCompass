@@ -1,14 +1,14 @@
 # SoundCompass
 
-게임에서 여러 소리가 동시에 날 때 중요한 소리를 골라 방향, 거리, 종류를 화면에 표시하는 시각화 시스템입니다. 소리를 듣기 어려운 플레이어를 돕는 것이 목표입니다.
+게임에서 여러 소리가 동시에 날 때 소리의 방향과 종류를 화면에 표시해, 소리를 듣기 어려운 플레이어를 돕는 시각화 시스템입니다. 최종 결과물은 게임 내부 정보 없이 출력 오디오만 분석해 어떤 PC 게임 위에든 표시하는 외부 오버레이입니다.
 
 이 저장소는 세 부분으로 이루어져 있습니다.
 
-1. Unreal Engine 5.8 프로젝트 `Game/`: 게임 안에서 엔진의 소리 정보를 직접 읽어 HUD로 표시합니다.
-2. 외부 오버레이 `HaloOverlay/`: 엔진과 상관없이 Windows의 출력 오디오를 분석해 어떤 PC 게임 위에든 표시합니다.
-3. 학습·평가 코드 `HaloOverlay/training/`: 오버레이가 쓰는 소리 분류·위치 추정 모델을 만들고 비교한 코드입니다.
+1. 외부 오버레이 `HaloOverlay/` (최종 결과물): Windows의 출력 오디오를 분석해 소리의 방향과 종류를 투명 창에 표시합니다.
+2. 학습·평가 코드 `HaloOverlay/training/`: 오버레이가 쓰는 소리 분류·위치 추정 모델을 만들고 비교한 코드입니다.
+3. Unreal Engine 5.8 프로젝트 `Game/` (중간 발표 기준): 엔진의 소리 정보를 직접 읽어 HUD로 표시한 중간 발표 시제품입니다. 최종 단계에서는 오버레이를 평가하는 테스트 맵과 정답 위치 송신에 썼습니다.
 
-![실제 맵 실행 화면: 검증용 동시 소리 6개 중 3개 선별](Docs/SoundCompass-preview.png)
+![외부 오버레이 화면: 원근 3D 링, 거리 링, 소리 종류 아이콘](Docs/media/halo_widget_live_poster.png)
 
 ## 저장소 구성
 
@@ -17,7 +17,7 @@ SoundCompass/
 ├─ Game/          Unreal Engine 5.8 프로젝트
 ├─ HaloOverlay/   외부 오버레이: 분석기, 오버레이 창, 실험 도구, 모델 학습 코드
 ├─ WebTestbed/    UE 없이 실험하는 웹 테스트 게임
-└─ Docs/          문서, 참고 논문, 시연 영상
+└─ Docs/          최종 보고서·발표 자료, 문서, 참고 논문, 시연 영상
 ```
 
 | 경로 | 내용 |
@@ -30,11 +30,32 @@ SoundCompass/
 | `HaloOverlay/overlay/` | 투명 오버레이 창(C++, Direct3D 11) |
 | `HaloOverlay/tools/` | 녹음, 재생, 비교 같은 실험 도구 |
 | `HaloOverlay/training/` | 모델 학습·평가 스크립트와 결과 요약 |
+| `HaloOverlay/experiments/` | 스테레오 아이콘 표시 규칙 비교 실험(재현 코드와 결과) |
 | `WebTestbed/` | UE 없이 실험할 수 있는 웹 기반 3인칭 테스트 게임(three.js) |
 | `Docs/` | 설계, 실험, 검증 문서와 참고 논문 28편(`Docs/papers/`) |
+| `Docs/report/` | 최종 보고서(hwpx, Markdown)와 최종 발표 자료(pptx) |
 | `Docs/videos/` | 실제 맵에서 녹화한 HUD 동작 영상 25개 |
+| `Docs/media/` | 7.1과 스테레오 비교 시연, 오버레이 실시간 시연 영상 |
 
-## UE 프로젝트 실행
+## 외부 오버레이 (Windows)
+
+테두리 없는 창 모드로 실행한 PC 게임의 출력 오디오(WASAPI 루프백, 스테레오와 5.1/7.1 서라운드)를 분석해 투명하고 클릭이 통과하는 최상위 창에 표시합니다. 설치와 실행 방법은 [HaloOverlay 안내](HaloOverlay/README.md)에 있습니다.
+
+처음 한 번 `HaloOverlay\setup_halo.bat`으로 Python 환경과 오버레이를 준비하고, 이후에는 `HaloOverlay\launch_halo.bat`으로 분석기와 오버레이를 함께 실행합니다.
+
+- 분석기는 `127.0.0.1:47800`으로 UDP JSON 이벤트를 보냅니다. 기본 분류기는 EfficientAT mn10 게임 헤드이고, CUDA가 있으면 `head_hybrid_seld`처럼 방위·거리 추정과 분류를 한 번에 하는 모드도 쓸 수 있습니다.
+- 오버레이 단축키는 Ctrl+Alt+L(라벨), Ctrl+Alt+V(표시/숨김), Ctrl+Alt+B(중요 소리 선별), Ctrl+Alt+Q(종료)입니다. 색각 이상 팔레트(`deuteranopia`, `protanopia`, `tritanopia`)를 지원합니다.
+- UE 콘솔에서 `SoundCompass.ExternalOverlay 1`을 켜면 엔진이 아는 정답 위치를 `src: "ue"`로 보냅니다. 분석기 출력과 정답을 비교할 때 씁니다.
+
+저장소에는 15 MB 미만의 기본 가중치만 들어 있습니다. 대용량 체크포인트가 없는 환경에서는 분석기가 저장소에 있는 가중치와 DSP 방식으로 자동 전환합니다.
+
+## UE 프로젝트 (중간 발표 기준)
+
+`Game/`은 중간 발표 기준 버전입니다. 최종 단계에서는 외부 오버레이를 평가하는 환경으로 썼습니다. 평가용 수집 맵은 `Game/Content/Scratch/`에 있고, 정답 위치 송신 방법은 위 외부 오버레이 절에 있습니다.
+
+![중간 발표 UE HUD: 검증용 동시 소리 6개 중 3개 선별](Docs/SoundCompass-preview.png)
+
+### 실행
 
 `Game/SoundCompass.uproject`를 열고 `ThirdPerson/Lvl_ThirdPerson` 맵에서 Play를 누릅니다. 처음 열 때 C++ 모듈을 다시 빌드합니다.
 
@@ -49,18 +70,6 @@ SoundCompass/
 기본 설정(`Game/Config/DefaultGame.ini`)은 중요도 0.50 이상인 소리 중 상위 3개를 표시합니다. 중요도는 소리 종류별 기본값에 거리와 크기를 반영해 계산하므로, 큰 환경음보다 조용한 위험 소리가 먼저 표시될 수 있습니다.
 
 공간 음원에는 raycast 기반 소리 감쇠를 기본으로 적용합니다. 벽이나 닫힌 문이 청취 경로를 막으면 음량을 35%로 낮추고 1,500 Hz 저역 통과 필터를 겁니다. 경로가 다시 열리면 0.15초에 걸쳐 원래 소리로 돌아갑니다. 시각화의 크기·중요도 추정에도 같은 감쇠를 반영합니다.
-
-## 외부 오버레이 (Windows)
-
-테두리 없는 창 모드로 실행한 PC 게임의 출력 오디오(WASAPI 루프백, 스테레오와 5.1/7.1 서라운드)를 분석해 투명하고 클릭이 통과하는 최상위 창에 표시합니다. 설치와 실행 방법은 [HaloOverlay 안내](HaloOverlay/README.md)에 있습니다.
-
-처음 한 번 `HaloOverlay\setup_halo.bat`으로 Python 환경과 오버레이를 준비하고, 이후에는 `HaloOverlay\launch_halo.bat`으로 분석기와 오버레이를 함께 실행합니다.
-
-- 분석기는 `127.0.0.1:47800`으로 UDP JSON 이벤트를 보냅니다. 기본 분류기는 EfficientAT mn10 게임 헤드이고, CUDA가 있으면 `head_hybrid_seld`처럼 방위·거리 추정과 분류를 한 번에 하는 모드도 쓸 수 있습니다.
-- 오버레이 단축키는 Ctrl+Alt+L(라벨), Ctrl+Alt+V(표시/숨김), Ctrl+Alt+B(중요 소리 선별), Ctrl+Alt+Q(종료)입니다. 색각 이상 팔레트(`deuteranopia`, `protanopia`, `tritanopia`)를 지원합니다.
-- UE 콘솔에서 `SoundCompass.ExternalOverlay 1`을 켜면 엔진이 아는 정답 위치를 `src: "ue"`로 보냅니다. 분석기 출력과 정답을 비교할 때 씁니다.
-
-저장소에는 15 MB 미만의 기본 가중치만 들어 있습니다. 대용량 체크포인트가 없는 환경에서는 분석기가 저장소에 있는 가중치와 DSP 방식으로 자동 전환합니다.
 
 ## 모델 학습과 실험
 
@@ -78,6 +87,8 @@ SoundCompass/
 
 | 문서 | 내용 |
 | --- | --- |
+| [최종 보고서](Docs/report/SoundCompass_최종보고서_KO.md) | 최종 보고서 본문. 제출본은 [hwpx](Docs/report/SoundCompass_최종보고서.hwpx), 발표 자료는 [pptx](Docs/report/SoundCompass_최종발표.pptx) |
+| [EXPERIMENT_CHARTS_KO.md](Docs/EXPERIMENT_CHARTS_KO.md) | 실험 결과 그래프 12개와 해설(그림은 `Docs/charts/`) |
 | [SOUND_VISUALIZATION_KO.md](Docs/SOUND_VISUALIZATION_KO.md) | UE 기능, 설정, UI 연결, 외부 오버레이 안내 |
 | [TECHNIQUES_AND_PAPERS_KO.md](Docs/TECHNIQUES_AND_PAPERS_KO.md) | 사용한 기법, 모델, 참고 논문 정리(PDF는 `Docs/papers/`) |
 | [EXTERNAL_AUDIO_MODEL_SURVEY_KO.md](Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md) | 후보 오디오 모델 조사 |

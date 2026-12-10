@@ -1,0 +1,302 @@
+{
+  "host": "macOS-27.2.1-arm64-arm-64bit",
+  "numpy": "2.0.2",
+  "scipy": "1.13.1",
+  "sklearn": "1.6.1",
+  "seed": 314,
+  "sample_rate": 16000,
+  "assets": 40,
+  "families": 19,
+  "rows": {
+    "direct": {
+      "all": {
+        "n": 240,
+        "correct": 111,
+        "wrong": 65,
+        "no_type": 64,
+        "typed_median": 118.16,
+        "typed_p90": 138.84,
+        "detected": 177,
+        "side_correct": 175,
+        "early_trigger": 56,
+        "cue_median": 18.25
+      },
+      "clean": {
+        "n": 80,
+        "correct": 54,
+        "wrong": 26,
+        "no_type": 0,
+        "typed_median": 115.56,
+        "typed_p90": 121.05,
+        "detected": 80,
+        "side_correct": 80,
+        "early_trigger": 0,
+        "cue_median": 15.56
+      },
+      "snr_plus5": {
+        "n": 80,
+        "correct": 35,
+        "wrong": 16,
+        "no_type": 29,
+        "typed_median": 118.25,
+        "typed_p90": 166.12,
+        "detected": 51,
+        "side_correct": 51,
+        "early_trigger": 29,
+        "cue_median": 18.25
+      },
+      "snr_minus5": {
+        "n": 80,
+        "correct": 22,
+        "wrong": 23,
+        "no_type": 35,
+        "typed_median": 123.62,
+        "typed_p90": 175.76,
+        "detected": 46,
+        "side_correct": 44,
+        "early_trigger": 27,
+        "cue_median": 24.41
+      }
+    },
+    "direction_first": {
+      "all": {
+        "n": 240,
+        "correct": 105,
+        "wrong": 56,
+        "no_type": 79,
+        "typed_median": 171.0,
+        "typed_p90": 369.56,
+        "detected": 177,
+        "side_correct": 175,
+        "early_trigger": 56,
+        "cue_median": 18.25
+      },
+      "clean": {
+        "n": 80,
+        "correct": 55,
+        "wrong": 16,
+        "no_type": 9,
+        "typed_median": 169.19,
+        "typed_p90": 220.88,
+        "detected": 80,
+        "side_correct": 80,
+        "early_trigger": 0,
+        "cue_median": 15.56
+      },
+      "snr_plus5": {
+        "n": 80,
+        "correct": 32,
+        "wrong": 17,
+        "no_type": 31,
+        "typed_median": 171.0,
+        "typed_p90": 367.45,
+        "detected": 51,
+        "side_correct": 51,
+        "early_trigger": 29,
+        "cue_median": 18.25
+      },
+      "snr_minus5": {
+        "n": 80,
+        "correct": 18,
+        "wrong": 23,
+        "no_type": 39,
+        "typed_median": 207.69,
+        "typed_p90": 530.62,
+        "detected": 46,
+        "side_correct": 44,
+        "early_trigger": 27,
+        "cue_median": 24.41
+      }
+    }
+  },
+  "class": {
+    "direct": {
+      "Footstep": {
+        "correct": 65,
+        "no_type": 39,
+        "wrong": 40
+      },
+      "Gunshot": {
+        "correct": 33,
+        "no_type": 17,
+        "wrong": 10
+      },
+      "Explosion": {
+        "wrong": 15,
+        "correct": 13,
+        "no_type": 8
+      }
+    },
+    "direction_first": {
+      "Footstep": {
+        "correct": 64,
+        "no_type": 52,
+        "wrong": 28
+      },
+      "Gunshot": {
+        "correct": 29,
+        "no_type": 19,
+        "wrong": 12
+      },
+      "Explosion": {
+        "wrong": 16,
+        "correct": 12,
+        "no_type": 8
+      }
+    }
+  },
+  "confusion": {
+    "direct": {
+      "Footstep": {
+        "Footstep": 65,
+        "no_type": 39,
+        "Gunshot": 16,
+        "Explosion": 24
+      },
+      "Gunshot": {
+        "Gunshot": 33,
+        "no_type": 17,
+        "Footstep": 9,
+        "Explosion": 1
+      },
+      "Explosion": {
+        "Footstep": 9,
+        "Explosion": 13,
+        "no_type": 8,
+        "Gunshot": 6
+      }
+    },
+    "direction_first": {
+      "Footstep": {
+        "Footstep": 64,
+        "no_type": 52,
+        "Gunshot": 8,
+        "Explosion": 20
+      },
+      "Gunshot": {
+        "Gunshot": 29,
+        "no_type": 19,
+        "Footstep": 10,
+        "Explosion": 2
+      },
+      "Explosion": {
+        "Footstep": 12,
+        "Explosion": 12,
+        "no_type": 8,
+        "Gunshot": 4
+      }
+    }
+  },
+  "controls": {
+    "clean": {
+      "n": 80,
+      "direction_trigger": 0,
+      "direct_icon": 0,
+      "direction_first_icon": 0
+    },
+    "snr_plus5": {
+      "n": 80,
+      "direction_trigger": 45,
+      "direct_icon": 45,
+      "direction_first_icon": 43
+    },
+    "snr_minus5": {
+      "n": 80,
+      "direction_trigger": 46,
+      "direct_icon": 46,
+      "direction_first_icon": 45
+    }
+  },
+  "folds": {
+    "1": {
+      "assets": 12,
+      "classes": {
+        "Footstep": 6,
+        "Gunshot": 4,
+        "Explosion": 2
+      },
+      "families": [
+        "SW_Explosion_Grenade",
+        "SW_Explosion_MediumBlast",
+        "SW_Footstep_Concrete",
+        "SW_Gun_Auto_AK47",
+        "SW_Gun_Pistol_WaltherPPQ",
+        "SW_Gun_Revolver_SW642"
+      ]
+    },
+    "2": {
+      "assets": 10,
+      "classes": {
+        "Footstep": 6,
+        "Gunshot": 2,
+        "Explosion": 2
+      },
+      "families": [
+        "SW_Explosion_Bomb",
+        "SW_Explosion_Distant",
+        "SW_Footstep_Gravel",
+        "SW_Gun_Auto_SMG_M45",
+        "SW_Gun_Rifle_MosinNagant"
+      ]
+    },
+    "3": {
+      "assets": 9,
+      "classes": {
+        "Footstep": 6,
+        "Gunshot": 2,
+        "Explosion": 1
+      },
+      "families": [
+        "SW_Explosion_Heavy",
+        "SW_Footstep_Heels",
+        "SW_Gun_Pistol_1911",
+        "SW_Gun_Rifle_AR15"
+      ]
+    },
+    "4": {
+      "assets": 9,
+      "classes": {
+        "Footstep": 6,
+        "Gunshot": 2,
+        "Explosion": 1
+      },
+      "families": [
+        "SW_Explosion_Large",
+        "SW_Footstep_Wood",
+        "SW_Gun_Auto_PPSh",
+        "SW_Gun_Shotgun_Model12"
+      ]
+    }
+  },
+  "front_back_pcm_identical": true,
+  "demo": {
+    "trial": "SW_Footstep_Heels_6:clean:1",
+    "asset": "SW_Footstep_Heels_6",
+    "family": "SW_Footstep_Heels",
+    "fold": 3,
+    "condition": "clean",
+    "expected_label": "Footstep",
+    "expected_side": "R",
+    "azimuth_deg": 30,
+    "background": "",
+    "background_offset": 0,
+    "onset_sample": 8946,
+    "detected_ms": 20.88,
+    "detected_in_window": 1,
+    "first_side": "R",
+    "side_correct": 1,
+    "duration_s": 2,
+    "policies": {
+      "direct": {
+        "ms": 120.88,
+        "label": "Gunshot",
+        "confidence": 0.6678169398610786
+      },
+      "direction_first": {
+        "ms": 220.88,
+        "label": "Footstep",
+        "confidence": 0.9818414722126739
+      }
+    }
+  }
+}
