@@ -13,6 +13,7 @@ class FakeWorld:
 
     def __init__(self):
         self.device = {"index": 1, "name": "Headphones [Loopback]", "defaultSampleRate": 48000.0, "maxInputChannels": 2}
+        self.extra_devices = []
         self.device_id = "headphones"
         self.fail_next_read = False
         self.opened = []
@@ -40,8 +41,12 @@ class FakeWorld:
             def get_default_wasapi_loopback(self):
                 return self.device
 
+            def get_loopback_device_info_generator(self):
+                return iter([dict(d) for d in world.extra_devices] + [dict(self.device)])
+
             def open(self, format, channels, rate, input, input_device_index, frames_per_buffer):
-                world.opened.append((self.device["name"], channels, rate))
+                names = {d["index"]: d["name"] for d in world.extra_devices + [self.device]}
+                world.opened.append((names.get(input_device_index, self.device["name"]), channels, rate))
                 return Stream(channels)
 
             def terminate(self):
@@ -60,6 +65,26 @@ def test_reopens_when_default_device_changes():
     shapes = [(b.shape[1], sr) for b, sr in itertools.islice(blocks, 5)]
     assert (8, 44100) in shapes
     assert world.opened[-1] == ("Speakers 7.1 [Loopback]", 8, 44100)
+
+
+def test_prefers_multichannel_loopback_when_default_is_stereo():
+    world = FakeWorld()
+    world.extra_devices = [{"index": 9, "name": "Speakers 7.1 [Loopback]",
+                            "defaultSampleRate": 48000.0, "maxInputChannels": 8}]
+    source = LoopbackSource(check_s=60.0, retry_s=0.0, backend=world.backend(), default_id=lambda: world.device_id)
+    block, sr = next(iter(source))
+    assert block.shape[1] == 8 and sr == 48000
+    assert world.opened[-1] == ("Speakers 7.1 [Loopback]", 8, 48000)
+
+
+def test_default_surround_device_wins_over_another_multichannel_endpoint():
+    world = FakeWorld()
+    world.device = {"index": 3, "name": "Default 5.1 [Loopback]", "defaultSampleRate": 48000.0, "maxInputChannels": 6}
+    world.extra_devices = [{"index": 9, "name": "Other 7.1 [Loopback]",
+                            "defaultSampleRate": 48000.0, "maxInputChannels": 8}]
+    source = LoopbackSource(check_s=60.0, retry_s=0.0, backend=world.backend(), default_id=lambda: world.device_id)
+    assert next(iter(source))[0].shape[1] == 6
+    assert world.opened[-1] == ("Default 5.1 [Loopback]", 6, 48000)
 
 
 def test_read_error_reopens_instead_of_crashing():

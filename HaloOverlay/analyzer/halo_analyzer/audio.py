@@ -78,12 +78,55 @@ def default_render_id() -> str | None:
             co_uninit()
 
 
-class LoopbackSource:
-    """Default render device through WASAPI loopback (PyAudioWPatch).
+SURROUND_MIN_CHANNELS = 6  # 5.1 and 7.1 are the surround layouts the analyzer understands
 
-    Reopened when the default device changes (checked every check_s through Core Audio) or a read fails
-    (WASAPI invalidates the stream when the device or its format changes). Each reopen tears PortAudio down
-    completely, so the new instance enumerates devices again.
+
+def select_loopback(devices: list[dict], default: dict | None) -> dict | None:
+    """Pick the loopback endpoint that carries the most direction information.
+
+    A non-default endpoint only receives audio routed to it, so the default wins whenever it already has
+    6+ channels. When the default is stereo (the usual case: a game on a 2-channel monitor while a 7.1
+    device exists), the highest-channel loopback wins instead.
+    """
+    candidates = [d for d in devices if int(d.get("maxInputChannels", 0) or 0) >= 1]
+    default_channels = int(default.get("maxInputChannels", 0) or 0) if default else 0
+    if default is not None and default_channels >= SURROUND_MIN_CHANNELS:
+        default_index = default.get("index")
+        return next((d for d in candidates if d.get("index") == default_index), default)
+    surround = [d for d in candidates if int(d.get("maxInputChannels", 0) or 0) >= SURROUND_MIN_CHANNELS]
+    if surround:
+        return max(surround, key=lambda d: (int(d["maxInputChannels"]),
+                                            float(d.get("defaultSampleRate", 0) or 0),
+                                            d.get("index") == (default or {}).get("index")))
+    if default is not None:
+        return default
+    return max(candidates, key=lambda d: int(d.get("maxInputChannels", 0) or 0)) if candidates else None
+
+
+def _loopback_device(pa) -> tuple[dict, int | None]:
+    """Best loopback through this PyAudio instance, with the index of the Windows default (for logging)."""
+    default, default_index = None, None
+    try:
+        default = pa.get_default_wasapi_loopback()
+        default_index = default.get("index")
+    except (OSError, LookupError):
+        pass
+    lister = getattr(pa, "get_loopback_device_info_generator", None)
+    devices = list(lister()) if lister is not None else []
+    device = select_loopback(devices, default)
+    if device is None:
+        raise LookupError("no WASAPI loopback device")
+    return device, default_index
+
+
+class LoopbackSource:
+    """WASAPI loopback (PyAudioWPatch), preferring the multichannel endpoint.
+
+    The Windows default wins when it already has 6+ channels; otherwise the loopback with the most channels
+    is used, so a 7.1 device is captured even while a 2-channel monitor is the default output. Reopened when
+    the default device changes (checked every check_s through Core Audio) or a read fails (WASAPI invalidates
+    the stream when the device or its format changes). Each reopen tears PortAudio down completely, so the new
+    instance enumerates devices again.
     """
 
     def __init__(self, block_s: float = 0.01, check_s: float = 1.0, retry_s: float = 0.5, backend=None,
@@ -101,10 +144,16 @@ class LoopbackSource:
             pa = pyaudio.PyAudio()
             stream = None
             try:
-                device = pa.get_default_wasapi_loopback()
+                device, default_index = _loopback_device(pa)
                 sr, channels = int(device["defaultSampleRate"]), int(device["maxInputChannels"])
                 if sr <= 0 or channels < 1:
                     raise ValueError(f"invalid loopback device format: sr={sr}, channels={channels}")
+                log = (f"halo_analyzer: capturing loopback of {device.get('name', device.get('index'))!r} "
+                       f"({channels} ch, {sr} Hz)")
+                if channels >= SURROUND_MIN_CHANNELS and default_index is not None \
+                        and device.get("index") != default_index:
+                    log += "; the Windows default output is another device, route the game audio here"
+                print(log, file=sys.stderr, flush=True)
                 block = max(1, int(round(self.block_s * sr)))
                 stream = pa.open(format=pyaudio.paFloat32, channels=channels, rate=sr, input=True,
                                  input_device_index=device["index"], frames_per_buffer=block)
