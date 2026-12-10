@@ -96,3 +96,5 @@ SoundCompass/
 | [CHANGES_2026-12-06_KO.md](Docs/CHANGES_2026-12-06_KO.md) | 브랜치 통합과 개선 내역 |
 
 음원 출처는 [음원 크레딧](Game/Content/SoundTest/CREDITS.md), 외부 라이브러리와 모델의 라이선스는 [HaloOverlay 제3자 고지](HaloOverlay/THIRD_PARTY_NOTICES.md)에 있습니다.
+
+참고 논문 원문(PDF)은 저작권 때문에 저장소에 넣지 않았습니다. 프로젝트에서 참고한 논문 28편의 목록과 arXiv 링크는 [TECHNIQUES_AND_PAPERS_KO.md](Docs/TECHNIQUES_AND_PAPERS_KO.md)의 7절에 있습니다.
