@@ -30,7 +30,7 @@ SoundCompass/
 | `HaloOverlay/tools/` | 녹음, 재생, 비교 같은 실험 도구 |
 | `HaloOverlay/training/` | 모델 학습·평가 스크립트와 결과 요약 |
 | `HaloOverlay/experiments/` | 스테레오 아이콘 표시 규칙 비교 실험(재현 코드와 결과) |
-| `Docs/` | 설계, 실험, 검증 문서와 참고 논문 28편(`Docs/papers/`) |
+| `Docs/` | 설계, 실험, 검증 문서 |
 | `Docs/report/` | 최종 보고서(hwpx, Markdown)와 최종 발표 자료(pptx) |
 | `Docs/videos/` | 실제 맵에서 녹화한 HUD 동작 영상 25개 |
 | `Docs/media/` | 7.1과 스테레오 비교 시연, 오버레이 실시간 시연 영상 |
@@ -88,7 +88,7 @@ SoundCompass/
 | [최종 보고서](Docs/report/SoundCompass_최종보고서_KO.md) | 최종 보고서 본문. 제출본은 [hwpx](Docs/report/SoundCompass_최종보고서.hwpx), 발표 자료는 [pptx](Docs/report/SoundCompass_최종발표.pptx) |
 | [EXPERIMENT_CHARTS_KO.md](Docs/EXPERIMENT_CHARTS_KO.md) | 실험 결과 그래프 12개와 해설(그림은 `Docs/charts/`) |
 | [SOUND_VISUALIZATION_KO.md](Docs/SOUND_VISUALIZATION_KO.md) | UE 기능, 설정, UI 연결, 외부 오버레이 안내 |
-| [TECHNIQUES_AND_PAPERS_KO.md](Docs/TECHNIQUES_AND_PAPERS_KO.md) | 사용한 기법, 모델, 참고 논문 정리(PDF는 `Docs/papers/`) |
+| [TECHNIQUES_AND_PAPERS_KO.md](Docs/TECHNIQUES_AND_PAPERS_KO.md) | 사용한 기법, 모델, 참고 논문 28편 정리(arXiv 링크) |
 | [EXTERNAL_AUDIO_MODEL_SURVEY_KO.md](Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md) | 후보 오디오 모델 조사 |
 | [MODEL_EXPERIMENTS_KO.pdf](Docs/MODEL_EXPERIMENTS_KO.pdf) | 모델 실험 결과 |
 | [HALO_OVERLAY_E2E_KO.md](Docs/HALO_OVERLAY_E2E_KO.md) | 오버레이 종단 지연·정확도 측정 |
