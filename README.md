@@ -16,7 +16,6 @@
 SoundCompass/
 ├─ Game/          Unreal Engine 5.8 프로젝트
 ├─ HaloOverlay/   외부 오버레이: 분석기, 오버레이 창, 실험 도구, 모델 학습 코드
-├─ WebTestbed/    UE 없이 실험하는 웹 테스트 게임
 └─ Docs/          최종 보고서·발표 자료, 문서, 참고 논문, 시연 영상
 ```
 
@@ -31,7 +30,6 @@ SoundCompass/
 | `HaloOverlay/tools/` | 녹음, 재생, 비교 같은 실험 도구 |
 | `HaloOverlay/training/` | 모델 학습·평가 스크립트와 결과 요약 |
 | `HaloOverlay/experiments/` | 스테레오 아이콘 표시 규칙 비교 실험(재현 코드와 결과) |
-| `WebTestbed/` | UE 없이 실험할 수 있는 웹 기반 3인칭 테스트 게임(three.js) |
 | `Docs/` | 설계, 실험, 검증 문서와 참고 논문 28편(`Docs/papers/`) |
 | `Docs/report/` | 최종 보고서(hwpx, Markdown)와 최종 발표 자료(pptx) |
 | `Docs/videos/` | 실제 맵에서 녹화한 HUD 동작 영상 25개 |

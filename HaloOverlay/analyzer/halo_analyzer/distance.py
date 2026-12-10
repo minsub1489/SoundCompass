@@ -26,7 +26,7 @@ def peak_db(window: np.ndarray, sr: int, frame_s: float = 0.05) -> float:
 
 
 def muffled_score(window: np.ndarray, sr: int, cutoff_hz: float = 1500.0) -> float:
-    """Estimate high-frequency attenuation (0 clear .. 1 muffled) around UE/WebTestbed's 1,500 Hz occlusion LPF."""
+    """Estimate high-frequency attenuation (0 clear .. 1 muffled) around UE's 1,500 Hz occlusion LPF."""
     mono = window.mean(axis=1) if window.ndim == 2 else np.asarray(window, dtype=np.float32)
     if len(mono) == 0:
         return 0.0
