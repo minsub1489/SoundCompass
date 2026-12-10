@@ -164,6 +164,8 @@ std::optional<Message> ParseMessage(std::string_view text)
     message.src = src->get<std::string>();
     message.mode = mode->get<std::string>();
     message.t = timestamp;
+    // A bad cam_pitch only loses the tilt, not the sounds.
+    if (!ReadOptional(root, "cam_pitch", message.camPitch)) { message.camPitch.reset(); }
     for (const json& item : *events)
     {
         if (message.events.size() >= kMaxEvents) { break; }

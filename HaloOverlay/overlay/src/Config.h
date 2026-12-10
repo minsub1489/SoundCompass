@@ -19,6 +19,9 @@ struct Config
     std::string quitHotkey = "Ctrl+Alt+Q";
     std::string toggleHotkey = "Ctrl+Alt+V";
     std::string modeHotkey = "Ctrl+Alt+B";
+    std::string recenterHotkey = "Ctrl+Alt+C";
+    float mousePitchDegreesPerCount = 0.022f;  // 0 = fixed view_pitch_degrees, negative = inverted mouse
+    bool mousePitchHiddenCursorOnly = true;    // false: desktop mouse moves tilt the ring too (testing without a game)
     float viewPitchDegrees = 30.0f;
     std::string src = "model";
     int maxMarkers = 6;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "HaloMath.h"
@@ -24,6 +25,58 @@ struct Projected
     float depth = 0.0f;   // distance along the view axis
     float scale = 1.0f;   // perspective scale, 1 at the origin's depth
 };
+
+/** Below this the ring is nearly a line and its directions cannot be read, so the view never goes there. */
+constexpr float kMinViewPitch = 15.0f;
+
+/**
+ * Game camera pitch (+ up, -89..89) -> virtual camera pitch (+ down, - = seen from below). Level gives
+ * levelDegrees, straight down 88 (overhead), straight up -88 (from below, front and back swapped). Linear on
+ * each side, except that the sky side jumps from +kMinViewPitch to -kMinViewPitch: both look equally open,
+ * so the flip reads as a mirror instead of the ring collapsing into a line.
+ */
+inline float ViewPitchForCamera(float cameraPitchDegrees, float levelDegrees = 30.0f)
+{
+    constexpr float kOverhead = 88.0f, kLimit = 89.0f;
+    const float t = std::clamp(cameraPitchDegrees / kLimit, -1.0f, 1.0f);
+    if (t <= 0.0f) { return levelDegrees - t * (kOverhead - levelDegrees); }
+    const float gap = std::min(kMinViewPitch, levelDegrees);
+    const float beforeFlip = levelDegrees - gap;
+    const float travelled = t * (beforeFlip + kOverhead - gap);  // the sky side skips (-gap, gap)
+    return travelled <= beforeFlip ? levelDegrees - travelled : -(gap + travelled - beforeFlip);
+}
+
+/**
+ * One frame of easing toward the target view pitch (FInterpTo, speed 6, like the in-game widget). When the
+ * target is on the other side of the flip it mirrors first, so the ring never passes through the flat line.
+ */
+inline float EaseViewPitch(float current, float target, double frameSeconds)
+{
+    if ((current < 0.0f) != (target < 0.0f)) { current = -current; }
+    return current + (target - current) * static_cast<float>(std::min(1.0, frameSeconds * 6.0));
+}
+
+/**
+ * Game camera pitch (+ up) after a raw mouse move of dy counts (+ = mouse pulled back = look down).
+ * shortcut: dead reckoning from the mouse alone drifts when the game moves the camera itself (respawn,
+ * cutscene); the recenter hotkey resets it. Upgrade by reading the game's camera when it offers one.
+ */
+inline float MousePitch(float pitchDegrees, long dy, float degreesPerCount)
+{
+    return std::clamp(pitchDegrees - static_cast<float>(dy) * degreesPerCount, -89.0f, 89.0f);
+}
+
+/**
+ * Vertical move in pixels from an absolute mouse report (0..65535 across the screen), as remote desktop
+ * tools send. The first report only sets the reference point.
+ */
+inline long AbsoluteMouseDy(long normalizedY, int screenHeight, std::optional<long>& lastY)
+{
+    const long y = static_cast<long>(static_cast<long long>(normalizedY) * screenHeight / 65535);
+    const long dy = lastY ? y - *lastY : 0;
+    lastY = y;
+    return dy;
+}
 
 inline Vec3 CameraPosition(const View& view)
 {

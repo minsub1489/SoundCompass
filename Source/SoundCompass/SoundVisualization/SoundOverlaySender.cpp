@@ -68,7 +68,7 @@ FString ToOverlayClass(FName Category)
     return TEXT("Other");
 }
 
-FString BuildMessage(const TArray<FSoundCompassSourceFrame>& Frames, double TimeSeconds)
+FString BuildMessage(const TArray<FSoundCompassSourceFrame>& Frames, double TimeSeconds, TOptional<float> CameraPitchDegrees)
 {
     FString Out;
     const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer =
@@ -78,6 +78,7 @@ FString BuildMessage(const TArray<FSoundCompassSourceFrame>& Frames, double Time
     Writer->WriteValue(TEXT("src"), TEXT("ue"));
     Writer->WriteValue(TEXT("mode"), TEXT("ground_truth"));
     Writer->WriteValue(TEXT("t"), TimeSeconds);
+    if (CameraPitchDegrees.IsSet()) { Writer->WriteValue(TEXT("cam_pitch"), CameraPitchDegrees.GetValue()); }
     Writer->WriteArrayStart(TEXT("events"));
     for (const FSoundCompassSourceFrame& Frame : Frames)
     {

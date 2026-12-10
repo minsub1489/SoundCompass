@@ -1,4 +1,7 @@
+#include <cmath>
+
 #include "Check.h"
+#include "Geometry.h"
 #include "Protocol.h"
 
 using namespace halo;
@@ -175,6 +178,39 @@ static void unknown_stage_and_muffled_parsed()
     CHECK(m->events[0].muffled && Near(*m->events[0].muffled, 1.0));
 }
 
+static void camera_pitch_optional()
+{
+    CHECK(!ParseMessage(R"({"v":1,"src":"model","mode":"stereo","t":0,"events":[]})")->camPitch);
+    const auto m = ParseMessage(R"({"v":1,"src":"ue","mode":"ground_truth","t":0,"cam_pitch":-25.5,"events":[]})");
+    CHECK(m && m->camPitch && *m->camPitch == -25.5f);
+    const auto bad = ParseMessage(R"({"v":1,"src":"ue","mode":"ground_truth","t":0,"cam_pitch":"x","events":[]})");
+    CHECK(bad && !bad->camPitch);
+    // Level keeps the configured angle; straight down is overhead, straight up is from below.
+    using halo::geom::ViewPitchForCamera;
+    CHECK(ViewPitchForCamera(0.0f) == 30.0f && ViewPitchForCamera(0.0f, 40.0f) == 40.0f);
+    CHECK(std::abs(ViewPitchForCamera(89.0f) + 88.0f) < 1e-3f && ViewPitchForCamera(-89.0f) == 88.0f);
+    CHECK(ViewPitchForCamera(-60.0f) > ViewPitchForCamera(-30.0f) && ViewPitchForCamera(-30.0f) > 30.0f);
+    // The sky side never lands in the flat band (-15, 15) and keeps moving toward -88.
+    float previous = 30.0f;
+    bool flipped = false;
+    for (float up = 0.5f; up <= 89.0f; up += 0.5f)
+    {
+        const float view = ViewPitchForCamera(up);
+        CHECK(std::abs(view) >= halo::geom::kMinViewPitch - 1e-3f);
+        if (view < 0.0f && previous > 0.0f) { flipped = true; CHECK(std::abs(view + previous) < 2.0f); }
+        else { CHECK(view < previous); }
+        previous = view;
+    }
+    CHECK(flipped);
+    CHECK(ViewPitchForCamera(30.0f, 10.0f) < 0.0f);  // a level angle under 15 flips at once
+
+    // Easing across the flip mirrors instead of sweeping through 0.
+    using halo::geom::EaseViewPitch;
+    CHECK(EaseViewPitch(16.0f, -20.0f, 0.01) < -15.0f);
+    CHECK(EaseViewPitch(-16.0f, 20.0f, 0.01) > 15.0f);
+    CHECK(std::abs(EaseViewPitch(30.0f, 60.0f, 0.1) - 48.0f) < 1e-3f);
+}
+
 int main()
 {
     RUN(parses_full_event);
@@ -191,5 +227,6 @@ int main()
     RUN(out_of_range_id_dropped);
     RUN(events_are_capped);
     RUN(unknown_stage_and_muffled_parsed);
+    RUN(camera_pitch_optional);
     return g_failures;
 }

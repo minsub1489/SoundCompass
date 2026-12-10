@@ -138,7 +138,10 @@ HaloOverlay/overlay/build/Release/HaloOverlay.exe
 | `monitor` | `0` | `0`은 주 모니터입니다. 1 이상은 `EnumDisplayMonitors` 순서이고, 범위를 벗어나면 주 모니터를 씁니다. |
 | `labels_hotkey` | `Ctrl+Alt+L` | 이름·거리 라벨을 켜고 끄는 전역 단축키입니다. |
 | `quit_hotkey` | `Ctrl+Alt+Q` | 오버레이를 끝내는 전역 단축키입니다. |
-| `view_pitch_degrees` | `30.0` | 가상 카메라 피치입니다. 게임 밖에서는 실제 카메라 피치를 모르므로 고정값을 씁니다. |
+| `view_pitch_degrees` | `30.0` | 정면을 볼 때의 가상 카메라 피치입니다. 마우스 피치나 UE의 `cam_pitch`가 있으면 땅을 볼수록 88°(바로 위에서 본 모습)까지, 하늘을 볼수록 −88°(아래에서 올려다본 모습, 앞뒤 반전)까지 기웁니다. 링이 일자가 되는 ±15° 사이는 건너뛰고 바로 뒤집힙니다. `mouse_pitch_degrees_per_count`가 0이고 `cam_pitch`도 없으면 이 값에 고정됩니다. |
+| `mouse_pitch_degrees_per_count` | `0.022` | 마우스 세로 이동 1카운트당 게임 카메라가 움직이는 각도입니다. 오버레이는 커서가 숨겨진 동안의 마우스 이동으로 피치를 추정합니다. 게임 감도에 맞추고, 반전 마우스는 음수, 0이면 끕니다. |
+| `mouse_pitch_hidden_cursor_only` | `true` | `false`로 바꾸면 커서가 보일 때의 마우스 이동도 피치로 반영합니다. 게임 없이 바탕화면에서 확인할 때 씁니다. `launch_halo.bat`은 시작할 때 게임 모드(1)와 바탕화면 모드(2) 중 하나를 묻고 이 값을 덮어씁니다(`--mouse-pitch game|desktop`으로 지정하면 묻지 않습니다). 이 상태로 게임을 하면 메뉴에서 움직인 양까지 섞입니다. |
+| `recenter_hotkey` | `Ctrl+Alt+C` | 게임 카메라를 수평으로 둔 상태에서 누르면 추정 피치를 0으로 다시 맞춥니다. 리스폰처럼 게임이 카메라를 직접 돌린 뒤에 씁니다. |
 | `src` | `model` | 이 `src`의 메시지만 그립니다. `model`은 분석기, `ue`는 언리얼 정답입니다. |
 | `vehicle_icon` | `wheel` | Vehicle 클래스 아이콘입니다. `wheel` 또는 `airplane`입니다. |
 

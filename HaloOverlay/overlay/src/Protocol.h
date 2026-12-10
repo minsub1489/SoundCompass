@@ -36,6 +36,7 @@ struct Message
     std::string src;
     std::string mode;
     double t = 0.0;
+    std::optional<float> camPitch;  // game camera pitch in degrees, + = looking up; only the UE sender knows it
     std::vector<Event> events;
 };
 

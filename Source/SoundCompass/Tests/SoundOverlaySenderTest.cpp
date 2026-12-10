@@ -65,6 +65,10 @@ bool FSoundOverlaySenderTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("src"), Root->GetStringField(TEXT("src")), FString(TEXT("ue")));
     TestEqual(TEXT("mode"), Root->GetStringField(TEXT("mode")), FString(TEXT("ground_truth")));
     TestEqual(TEXT("t"), Root->GetNumberField(TEXT("t")), 12.5);
+    TestFalse(TEXT("No cam_pitch without a camera"), Root->HasField(TEXT("cam_pitch")));
+    TSharedPtr<FJsonObject> Pitched;
+    FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(BuildMessage({Playing}, 1.0, -20.0f)), Pitched);
+    TestTrue(TEXT("cam_pitch"), Pitched.IsValid() && Pitched->GetNumberField(TEXT("cam_pitch")) == -20.0);
     const TArray<TSharedPtr<FJsonValue>>& Events = Root->GetArrayField(TEXT("events"));
     TestEqual(TEXT("Only playing frames"), Events.Num(), 1);
     if (Events.Num() != 1) { return false; }

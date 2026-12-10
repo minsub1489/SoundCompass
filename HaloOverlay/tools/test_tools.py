@@ -86,6 +86,16 @@ class ToolsTest(unittest.TestCase):
         self.assertIn("47800,47801", cmds["analyzer"])
         self.assertNotIn("overlay", cmds)
 
+    def test_launcher_mouse_pitch_mode(self):
+        exe = self.dir / "HaloOverlay.exe"
+        exe.write_bytes(b"")
+        def overlay(*extra):
+            args = launcher.parse_args(["--overlay-exe", str(exe), *extra])
+            return dict((name, cmd) for name, cmd, _ in launcher.build_commands(args))["overlay"]
+        self.assertIn("--mouse-pitch-any-cursor", overlay("--mouse-pitch", "desktop"))
+        self.assertIn("--mouse-pitch-hidden-cursor", overlay("--mouse-pitch", "game"))
+        self.assertEqual(overlay(), [str(exe)])
+
     @unittest.skipUnless(sys.platform == "win32", "Windows job objects")
     def test_closing_job_kills_children(self):
         job = launcher.create_job()

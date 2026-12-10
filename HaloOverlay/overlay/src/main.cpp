@@ -2,6 +2,7 @@
 #include <cmath>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,7 +19,15 @@
 
 namespace
 {
-enum HotkeyId { kLabels = 1, kQuit = 2, kToggle = 3, kMode = 4 };
+enum HotkeyId { kLabels = 1, kQuit = 2, kToggle = 3, kMode = 4, kRecenter = 5 };
+
+/** Mouse-look hides the cursor; the desktop and game menus show it, and those moves must not tilt the ring. */
+bool CursorHidden()
+{
+    CURSORINFO info{sizeof(info)};
+    // ShowCursor(FALSE) clears CURSOR_SHOWING; SetCursor(nullptr) leaves it set but with no cursor image.
+    return GetCursorInfo(&info) && (!(info.flags & CURSOR_SHOWING) || info.hCursor == nullptr);
+}
 
 struct CoInitGuard
 {
@@ -215,8 +224,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     std::string configProblems;
     const std::filesystem::path exeDir = ExeDir();
-    const halo::Config config = halo::LoadConfig(exeDir / "halo_overlay.json", &configProblems);
+    halo::Config config = halo::LoadConfig(exeDir / "halo_overlay.json", &configProblems);
     const std::wstring arguments(commandLine);
+    // launch_halo.bat asks which mode to use and overrides mouse_pitch_hidden_cursor_only with one of these.
+    if (arguments.find(L"--mouse-pitch-any-cursor") != std::wstring::npos) { config.mousePitchHiddenCursorOnly = false; }
+    if (arguments.find(L"--mouse-pitch-hidden-cursor") != std::wstring::npos) { config.mousePitchHiddenCursorOnly = true; }
     const bool statsOn = arguments.find(L"--stats") != std::wstring::npos;
     if (arguments.find(L"--selftest-window") != std::wstring::npos) { return SelfTestWindow(config, statsOn); }
     if (!configProblems.empty())
@@ -259,6 +271,20 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     {
         OutputDebugStringA(("HaloOverlay: mode hotkey " + config.modeHotkey + " unavailable, continuing without it\n").c_str());
     }
+    if (!halo::RegisterHotkeyText(window.Hwnd(), kRecenter, config.recenterHotkey))
+    {
+        OutputDebugStringA(("HaloOverlay: recenter hotkey " + config.recenterHotkey + " unavailable, continuing without it\n").c_str());
+    }
+    // Background mouse input (the overlay never has focus) to estimate the game camera pitch.
+    const bool mousePitchOn = config.mousePitchDegreesPerCount != 0.0f;
+    if (mousePitchOn)
+    {
+        const RAWINPUTDEVICE mouse{0x01, 0x02, RIDEV_INPUTSINK, window.Hwnd()};
+        if (!RegisterRawInputDevices(&mouse, 1, sizeof(mouse)))
+        {
+            OutputDebugStringA("HaloOverlay: raw mouse input unavailable, using the fixed view pitch\n");
+        }
+    }
     Stats stats;
     stats.on = statsOn;
 
@@ -295,6 +321,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     };
     refreshMetrics();
     params.pitchDegrees = config.viewPitchDegrees;
+    float mousePitch = 0.0f;   // estimated game camera pitch, + = looking up
+    std::optional<long> lastAbsoluteY;  // remote desktop tools report absolute positions instead of moves
+    bool senderPitch = false;  // the UE sender's cam_pitch is exact, so it wins over the mouse estimate
+    float targetPitch = config.viewPitchDegrees;  // equals ViewPitchForCamera(0) while the mouse estimate is level
     params.vehicleIcon = config.vehicleIcon;
     params.palette = config.palette;
 
@@ -327,6 +357,32 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
             if (msg.message == WM_HOTKEY && msg.wParam == kLabels) { labels = !labels; drawnIdle = false; }
             if (msg.message == WM_HOTKEY && msg.wParam == kToggle) { visible = !visible; drawnIdle = false; }
             if (msg.message == WM_HOTKEY && msg.wParam == kMode) { scene.SetImportantOnly(!scene.ImportantOnly()); drawnIdle = false; }
+            if (msg.message == WM_HOTKEY && msg.wParam == kRecenter && mousePitchOn && !senderPitch)
+            {
+                mousePitch = 0.0f;
+                targetPitch = halo::geom::ViewPitchForCamera(mousePitch, config.viewPitchDegrees);
+            }
+            if (msg.message == WM_INPUT && mousePitchOn && !senderPitch)
+            {
+                RAWINPUT input;
+                UINT size = sizeof(input);
+                if (GetRawInputData(reinterpret_cast<HRAWINPUT>(msg.lParam), RID_INPUT, &input, &size, sizeof(RAWINPUTHEADER)) != static_cast<UINT>(-1) &&
+                    input.header.dwType == RIM_TYPEMOUSE)
+                {
+                    const RAWMOUSE& mouse = input.data.mouse;
+                    long dy = mouse.lLastY;
+                    if (mouse.usFlags & MOUSE_MOVE_ABSOLUTE)
+                    {
+                        const int height = GetSystemMetrics((mouse.usFlags & MOUSE_VIRTUAL_DESKTOP) ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
+                        dy = halo::geom::AbsoluteMouseDy(mouse.lLastY, height, lastAbsoluteY);
+                    }
+                    if (dy != 0 && (!config.mousePitchHiddenCursorOnly || CursorHidden()))
+                    {
+                        mousePitch = halo::geom::MousePitch(mousePitch, dy, config.mousePitchDegreesPerCount);
+                        targetPitch = halo::geom::ViewPitchForCamera(mousePitch, config.viewPitchDegrees);
+                    }
+                }
+            }
             DispatchMessageW(&msg);
         }
         if (window.ConsumeDisplayChange())
@@ -354,7 +410,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
         }
         for (const std::string& datagram : datagrams)
         {
-            if (auto message = halo::ParseMessage(datagram)) { scene.Apply(*message, now); }
+            if (auto message = halo::ParseMessage(datagram))
+            {
+                if (message->camPitch)
+                {
+                    senderPitch = true;
+                    targetPitch = halo::geom::ViewPitchForCamera(*message->camPitch, config.viewPitchDegrees);
+                }
+                scene.Apply(*message, now);
+            }
         }
         // Drop tracks whose fade ended even when the sender has gone quiet.
         scene.Tick(now);
@@ -378,6 +442,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
         }
         if (!idle || !drawnIdle)
         {
+            const double frameSeconds = lastFrame < 0.0 ? 1.0 : now - lastFrame;
+            params.pitchDegrees = halo::geom::EaseViewPitch(params.pitchDegrees, targetPitch, frameSeconds);
             lastFrame = now;
             params.labels = labels;
             params.now = now;

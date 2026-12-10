@@ -19,8 +19,10 @@ namespace SoundOverlay
 /** Authored category -> one of the overlay's 15 classes. */
 FString ToOverlayClass(FName Category);
 
-/** Listener-relative frames as one message; only frames that are playing now. */
-FString BuildMessage(const TArray<FSoundCompassSourceFrame>& Frames, double TimeSeconds);
+/** Listener-relative frames as one message; only frames that are playing now. CameraPitchDegrees is the
+ * game camera's pitch (Unreal convention, + = looking up) so the overlay tilts its ring like the in-game widget. */
+FString BuildMessage(const TArray<FSoundCompassSourceFrame>& Frames, double TimeSeconds,
+    TOptional<float> CameraPitchDegrees = {});
 
 bool IsEnabled();
 

@@ -370,8 +370,13 @@ void USoundVisualizationSubsystem::Tick(float DeltaTime)
     {
         // Ground truth for the external overlay: every audible source, not only the important ones.
         if (!OverlaySender) { OverlaySender = MakeShared<SoundOverlay::FSender>(); }
-        OverlaySender->Send(SoundOverlay::BuildMessage(GetSourceFrames(GetWorld()->GetFirstPlayerController()), Now),
-            SoundOverlay::Ports());
+        APlayerController* Player = GetWorld()->GetFirstPlayerController();
+        TOptional<float> CameraPitch;
+        if (Player && Player->PlayerCameraManager)
+        {
+            CameraPitch = Player->PlayerCameraManager->GetCameraRotation().GetNormalized().Pitch;
+        }
+        OverlaySender->Send(SoundOverlay::BuildMessage(GetSourceFrames(Player), Now, CameraPitch), SoundOverlay::Ports());
     }
     else { OverlaySender.Reset(); }
 #endif

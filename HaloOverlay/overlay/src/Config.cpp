@@ -52,6 +52,14 @@ Config LoadConfig(const std::filesystem::path& path, std::string* problems)
     Read(root, "toggle_hotkey", config.toggleHotkey, problems);
     Read(root, "mode_hotkey", config.modeHotkey, problems);
     Read(root, "view_pitch_degrees", config.viewPitchDegrees, problems);
+    Read(root, "recenter_hotkey", config.recenterHotkey, problems);
+    Read(root, "mouse_pitch_degrees_per_count", config.mousePitchDegreesPerCount, problems);
+    Read(root, "mouse_pitch_hidden_cursor_only", config.mousePitchHiddenCursorOnly, problems);
+    if (!std::isfinite(config.mousePitchDegreesPerCount) || std::abs(config.mousePitchDegreesPerCount) > 1.0f)
+    {
+        Report("mouse_pitch_degrees_per_count is outside -1..1, using 0.022", problems);
+        config.mousePitchDegreesPerCount = 0.022f;
+    }
     Read(root, "src", config.src, problems);
     Read(root, "max_markers", config.maxMarkers, problems);
     if (config.maxMarkers < 1 || config.maxMarkers > 16)
@@ -138,6 +146,11 @@ Config LoadConfig(const std::filesystem::path& path, std::string* problems)
     {
         Report("mode_hotkey \"" + config.modeHotkey + "\" is invalid, using Ctrl+Alt+B", problems);
         config.modeHotkey = "Ctrl+Alt+B";
+    }
+    if (!ParseHotkey(config.recenterHotkey, modifiers, vk))
+    {
+        Report("recenter_hotkey \"" + config.recenterHotkey + "\" is invalid, using Ctrl+Alt+C", problems);
+        config.recenterHotkey = "Ctrl+Alt+C";
     }
     return config;
 }

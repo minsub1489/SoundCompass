@@ -148,6 +148,10 @@ def build_commands(args: argparse.Namespace) -> list[tuple[str, list[str], Path]
             overlay_cmd = [str(overlay_path)]
             if args.stats:
                 overlay_cmd.append("--stats")
+            if args.mouse_pitch == "desktop":
+                overlay_cmd.append("--mouse-pitch-any-cursor")
+            elif args.mouse_pitch == "game":
+                overlay_cmd.append("--mouse-pitch-hidden-cursor")
             cmds.append(("overlay", overlay_cmd, overlay_path.parent))
         else:
             print(f"[launcher] overlay binary not found at {overlay_path}; running analyzer only", file=sys.stderr)
@@ -180,13 +184,29 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--overlay-exe", type=Path, default=None)
     ap.add_argument("--analyzer-only", action="store_true")
     ap.add_argument("--stats", action="store_true", help="pass --stats to HaloOverlay.exe")
+    ap.add_argument("--mouse-pitch", choices=("game", "desktop"), default=None,
+                    help="game: tilt only while the game hides the cursor; desktop: any mouse move tilts the ring. "
+                         "Asked at start when omitted and run from a console.")
     ap.add_argument("--record", type=Path, default=None, help="also record UDP stream to JSONL file")
     ap.add_argument("--record-port", type=int, default=47801)
     return ap.parse_args(argv)
 
 
+def ask_mouse_pitch() -> str:
+    print("마우스 피치 연동 방식을 고르세요.")
+    print("  1) 게임 모드: 게임이 커서를 숨겼을 때만 링이 기웁니다 (기본)")
+    print("  2) 바탕화면 모드: 게임 없이도 마우스를 움직이면 링이 기웁니다")
+    try:
+        answer = input("번호 [1]: ").strip()
+    except EOFError:
+        answer = ""
+    return "desktop" if answer == "2" else "game"
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
+    if args.mouse_pitch is None and not args.analyzer_only and sys.stdin.isatty():
+        args.mouse_pitch = ask_mouse_pitch()
     commands = build_commands(args)
     procs: list[tuple[str, subprocess.Popen]] = []
     job = create_job()

@@ -99,6 +99,22 @@ static void stacked_markers()
     CHECK(below);
 }
 
+static void mouse_pitch()
+{
+    // Pulling the mouse back (+dy) looks down; the ring then opens toward a top-down view.
+    const float down = MousePitch(0.0f, 1000, 0.022f);
+    CHECK(std::abs(down + 22.0f) < 1e-3f);
+    CHECK(ViewPitchForCamera(down) > ViewPitchForCamera(0.0f));
+    CHECK(MousePitch(0.0f, -100000, 0.022f) == 89.0f);
+    CHECK(MousePitch(0.0f, 1000, -0.022f) > 0.0f);  // inverted mouse
+
+    // Remote desktop: absolute reports become pixel moves; the first one only sets the reference.
+    std::optional<long> last;
+    CHECK(AbsoluteMouseDy(0, 1080, last) == 0);
+    CHECK(AbsoluteMouseDy(65535 / 2, 1080, last) == 539);
+    CHECK(AbsoluteMouseDy(0, 1080, last) == -539);
+}
+
 int main()
 {
     RUN(projection);
@@ -107,5 +123,6 @@ int main()
     RUN(pointers);
     RUN(nearness);
     RUN(stacked_markers);
+    RUN(mouse_pitch);
     return g_failures;
 }

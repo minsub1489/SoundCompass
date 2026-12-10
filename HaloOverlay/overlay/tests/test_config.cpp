@@ -95,6 +95,11 @@ static void invalid_hotkeys_fall_back()
         R"({"labels_hotkey": "Banana", "quit_hotkey": "Ctrl+"})"), &problems);
     CHECK(c.labelsHotkey == "Ctrl+Alt+L" && c.quitHotkey == "Ctrl+Alt+Q");
     CHECK(problems.find("labels_hotkey") != std::string::npos);
+    const Config mouse = LoadConfig(Temp("halo_bad_mouse.json",
+        R"({"recenter_hotkey": "Nope+", "mouse_pitch_degrees_per_count": 5})"));
+    CHECK(mouse.recenterHotkey == "Ctrl+Alt+C" && mouse.mousePitchDegreesPerCount == 0.022f);
+    CHECK(mouse.mousePitchHiddenCursorOnly);
+    CHECK(!LoadConfig(Temp("halo_mouse_any.json", R"({"mouse_pitch_hidden_cursor_only": false})")).mousePitchHiddenCursorOnly);
     CHECK(problems.find("quit_hotkey") != std::string::npos);
 }
 
