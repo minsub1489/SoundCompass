@@ -1,0 +1,580 @@
+{
+  "sisdri_val": {
+    "2src_same": 4.907,
+    "2src_diff": 4.867,
+    "3src": 3.845,
+    "1src_out_sdr": 28.078
+  },
+  "separator_bench": {
+    "cuda_graph_ms": 5.403,
+    "sep_vram_mb": 10.8,
+    "cuda_eager_ms": 18.15,
+    "cpu_ms": 68.002
+  },
+  "models": {
+    "head_efficientat_mn10_game": {
+      "tuned_alpha": 0.65,
+      "splits": {
+        "binaural": {
+          "off": {
+            "single": {
+              "acc": 0.5375,
+              "f1": 0.507
+            },
+            "bg": {
+              "acc": 0.4313,
+              "f1": 0.3857
+            },
+            "multi": {
+              "acc": 0.5469,
+              "f1": 0.3986,
+              "recall": 0.3449
+            },
+            "overall_acc": 0.5052,
+            "overall_f1": 0.4209
+          },
+          "stage1_tf": {
+            "single": {
+              "acc": 0.5375,
+              "f1": 0.4967
+            },
+            "bg": {
+              "acc": 0.4344,
+              "f1": 0.3754
+            },
+            "multi": {
+              "acc": 0.5375,
+              "f1": 0.4016,
+              "recall": 0.3721
+            },
+            "overall_acc": 0.5031,
+            "overall_f1": 0.4164
+          },
+          "stage2_neural": {
+            "single": {
+              "acc": 0.5375,
+              "f1": 0.507
+            },
+            "bg": {
+              "acc": 0.4313,
+              "f1": 0.3857
+            },
+            "multi": {
+              "acc": 0.5469,
+              "f1": 0.3986,
+              "recall": 0.3449
+            },
+            "overall_acc": 0.5052,
+            "overall_f1": 0.4209
+          },
+          "both_tf_neural": {
+            "single": {
+              "acc": 0.5375,
+              "f1": 0.4967
+            },
+            "bg": {
+              "acc": 0.4344,
+              "f1": 0.3751
+            },
+            "multi": {
+              "acc": 0.5375,
+              "f1": 0.4009,
+              "recall": 0.3721
+            },
+            "overall_acc": 0.5031,
+            "overall_f1": 0.4159
+          }
+        },
+        "pan": {
+          "off": {
+            "single": {
+              "acc": 0.5125,
+              "f1": 0.4728
+            },
+            "bg": {
+              "acc": 0.4156,
+              "f1": 0.3908
+            },
+            "multi": {
+              "acc": 0.5594,
+              "f1": 0.4051,
+              "recall": 0.3325
+            },
+            "overall_acc": 0.4958,
+            "overall_f1": 0.4176
+          },
+          "stage1_tf": {
+            "single": {
+              "acc": 0.5125,
+              "f1": 0.4728
+            },
+            "bg": {
+              "acc": 0.4094,
+              "f1": 0.3674
+            },
+            "multi": {
+              "acc": 0.575,
+              "f1": 0.4131,
+              "recall": 0.3721
+            },
+            "overall_acc": 0.499,
+            "overall_f1": 0.4147
+          },
+          "stage2_neural": {
+            "single": {
+              "acc": 0.5125,
+              "f1": 0.4728
+            },
+            "bg": {
+              "acc": 0.4156,
+              "f1": 0.3908
+            },
+            "multi": {
+              "acc": 0.5594,
+              "f1": 0.4051,
+              "recall": 0.3325
+            },
+            "overall_acc": 0.4958,
+            "overall_f1": 0.4176
+          },
+          "both_tf_neural": {
+            "single": {
+              "acc": 0.5125,
+              "f1": 0.4728
+            },
+            "bg": {
+              "acc": 0.4094,
+              "f1": 0.3674
+            },
+            "multi": {
+              "acc": 0.575,
+              "f1": 0.4131,
+              "recall": 0.3721
+            },
+            "overall_acc": 0.499,
+            "overall_f1": 0.4147
+          }
+        },
+        "sadie": {
+          "off": {
+            "single": {
+              "acc": 0.5281,
+              "f1": 0.4977
+            },
+            "bg": {
+              "acc": 0.4313,
+              "f1": 0.3891
+            },
+            "multi": {
+              "acc": 0.5437,
+              "f1": 0.3953,
+              "recall": 0.3362
+            },
+            "overall_acc": 0.501,
+            "overall_f1": 0.4176
+          },
+          "stage1_tf": {
+            "single": {
+              "acc": 0.5063,
+              "f1": 0.4875
+            },
+            "bg": {
+              "acc": 0.4313,
+              "f1": 0.3804
+            },
+            "multi": {
+              "acc": 0.5625,
+              "f1": 0.4088,
+              "recall": 0.3671
+            },
+            "overall_acc": 0.5,
+            "overall_f1": 0.4191
+          },
+          "stage2_neural": {
+            "single": {
+              "acc": 0.5281,
+              "f1": 0.4977
+            },
+            "bg": {
+              "acc": 0.4313,
+              "f1": 0.3891
+            },
+            "multi": {
+              "acc": 0.5437,
+              "f1": 0.3953,
+              "recall": 0.3362
+            },
+            "overall_acc": 0.501,
+            "overall_f1": 0.4176
+          },
+          "both_tf_neural": {
+            "single": {
+              "acc": 0.5063,
+              "f1": 0.4875
+            },
+            "bg": {
+              "acc": 0.4313,
+              "f1": 0.3804
+            },
+            "multi": {
+              "acc": 0.5625,
+              "f1": 0.4088,
+              "recall": 0.3671
+            },
+            "overall_acc": 0.5,
+            "overall_f1": 0.4191
+          }
+        }
+      },
+      "real_session": {
+        "off": {
+          "n_truth": 988,
+          "n_model": 980,
+          "n_matched": 610,
+          "recall": 0.6174,
+          "precision": 0.6224,
+          "f1": 0.6199,
+          "fragmentation": 0.9919,
+          "class_acc": 0.2262,
+          "az_mae": 27.8675,
+          "front_back_rate": 0.1133,
+          "dist_bin_acc": 0.3805,
+          "latency_ms_median": 683.3122,
+          "latency_ms_p90": 950.8312,
+          "mean_hop_ms": 22.671
+        },
+        "stage1_tf": {
+          "n_truth": 988,
+          "n_model": 910,
+          "n_matched": 611,
+          "recall": 0.6184,
+          "precision": 0.6714,
+          "f1": 0.6438,
+          "fragmentation": 0.9211,
+          "class_acc": 0.234,
+          "az_mae": 28.2141,
+          "front_back_rate": 0.1148,
+          "dist_bin_acc": 0.3479,
+          "latency_ms_median": 718.0579,
+          "latency_ms_p90": 952.5206,
+          "mean_hop_ms": 24.007
+        },
+        "stage2_neural": {
+          "n_truth": 988,
+          "n_model": 1088,
+          "n_matched": 616,
+          "recall": 0.6235,
+          "precision": 0.5662,
+          "f1": 0.5934,
+          "fragmentation": 1.1012,
+          "class_acc": 0.25,
+          "az_mae": 27.0262,
+          "front_back_rate": 0.1089,
+          "dist_bin_acc": 0.3787,
+          "latency_ms_median": 669.2487,
+          "latency_ms_p90": 938.3247,
+          "mean_hop_ms": 29.488
+        },
+        "both_tf_neural": {
+          "n_truth": 988,
+          "n_model": 925,
+          "n_matched": 612,
+          "recall": 0.6194,
+          "precision": 0.6616,
+          "f1": 0.6398,
+          "fragmentation": 0.9362,
+          "class_acc": 0.2337,
+          "az_mae": 28.1549,
+          "front_back_rate": 0.1146,
+          "dist_bin_acc": 0.3456,
+          "latency_ms_median": 718.0579,
+          "latency_ms_p90": 954.644,
+          "mean_hop_ms": 31.958
+        }
+      },
+      "peak_combined_vram_mb": 1019.8
+    },
+    "head_gpu_ensemble": {
+      "tuned_alpha": 0.65,
+      "splits": {
+        "binaural": {
+          "off": {
+            "single": {
+              "acc": 0.6719,
+              "f1": 0.5604
+            },
+            "bg": {
+              "acc": 0.525,
+              "f1": 0.4211
+            },
+            "multi": {
+              "acc": 0.6438,
+              "f1": 0.4825,
+              "recall": 0.4438
+            },
+            "overall_acc": 0.6135,
+            "overall_f1": 0.4838
+          },
+          "stage1_tf": {
+            "single": {
+              "acc": 0.6687,
+              "f1": 0.5549
+            },
+            "bg": {
+              "acc": 0.5281,
+              "f1": 0.3968
+            },
+            "multi": {
+              "acc": 0.6562,
+              "f1": 0.482,
+              "recall": 0.4623
+            },
+            "overall_acc": 0.6177,
+            "overall_f1": 0.4747
+          },
+          "stage2_neural": {
+            "single": {
+              "acc": 0.6719,
+              "f1": 0.5604
+            },
+            "bg": {
+              "acc": 0.525,
+              "f1": 0.4211
+            },
+            "multi": {
+              "acc": 0.6438,
+              "f1": 0.4825,
+              "recall": 0.4438
+            },
+            "overall_acc": 0.6135,
+            "overall_f1": 0.4838
+          },
+          "both_tf_neural": {
+            "single": {
+              "acc": 0.6687,
+              "f1": 0.5549
+            },
+            "bg": {
+              "acc": 0.5281,
+              "f1": 0.3982
+            },
+            "multi": {
+              "acc": 0.6562,
+              "f1": 0.4814,
+              "recall": 0.4623
+            },
+            "overall_acc": 0.6177,
+            "overall_f1": 0.4748
+          }
+        },
+        "pan": {
+          "off": {
+            "single": {
+              "acc": 0.6594,
+              "f1": 0.5838
+            },
+            "bg": {
+              "acc": 0.5375,
+              "f1": 0.4291
+            },
+            "multi": {
+              "acc": 0.6625,
+              "f1": 0.486,
+              "recall": 0.4512
+            },
+            "overall_acc": 0.6198,
+            "overall_f1": 0.4929
+          },
+          "stage1_tf": {
+            "single": {
+              "acc": 0.6594,
+              "f1": 0.5838
+            },
+            "bg": {
+              "acc": 0.5406,
+              "f1": 0.4245
+            },
+            "multi": {
+              "acc": 0.6844,
+              "f1": 0.4904,
+              "recall": 0.4747
+            },
+            "overall_acc": 0.6281,
+            "overall_f1": 0.493
+          },
+          "stage2_neural": {
+            "single": {
+              "acc": 0.6594,
+              "f1": 0.5838
+            },
+            "bg": {
+              "acc": 0.5375,
+              "f1": 0.4291
+            },
+            "multi": {
+              "acc": 0.6625,
+              "f1": 0.486,
+              "recall": 0.4512
+            },
+            "overall_acc": 0.6198,
+            "overall_f1": 0.4929
+          },
+          "both_tf_neural": {
+            "single": {
+              "acc": 0.6594,
+              "f1": 0.5838
+            },
+            "bg": {
+              "acc": 0.5406,
+              "f1": 0.4245
+            },
+            "multi": {
+              "acc": 0.6844,
+              "f1": 0.4898,
+              "recall": 0.4747
+            },
+            "overall_acc": 0.6281,
+            "overall_f1": 0.4927
+          }
+        },
+        "sadie": {
+          "off": {
+            "single": {
+              "acc": 0.65,
+              "f1": 0.5751
+            },
+            "bg": {
+              "acc": 0.55,
+              "f1": 0.4397
+            },
+            "multi": {
+              "acc": 0.6187,
+              "f1": 0.46,
+              "recall": 0.4289
+            },
+            "overall_acc": 0.6062,
+            "overall_f1": 0.482
+          },
+          "stage1_tf": {
+            "single": {
+              "acc": 0.6313,
+              "f1": 0.5572
+            },
+            "bg": {
+              "acc": 0.5375,
+              "f1": 0.4076
+            },
+            "multi": {
+              "acc": 0.625,
+              "f1": 0.4671,
+              "recall": 0.4598
+            },
+            "overall_acc": 0.5979,
+            "overall_f1": 0.4717
+          },
+          "stage2_neural": {
+            "single": {
+              "acc": 0.65,
+              "f1": 0.5751
+            },
+            "bg": {
+              "acc": 0.55,
+              "f1": 0.4397
+            },
+            "multi": {
+              "acc": 0.6187,
+              "f1": 0.46,
+              "recall": 0.4289
+            },
+            "overall_acc": 0.6062,
+            "overall_f1": 0.482
+          },
+          "both_tf_neural": {
+            "single": {
+              "acc": 0.6313,
+              "f1": 0.5572
+            },
+            "bg": {
+              "acc": 0.5375,
+              "f1": 0.4089
+            },
+            "multi": {
+              "acc": 0.625,
+              "f1": 0.4671,
+              "recall": 0.4598
+            },
+            "overall_acc": 0.5979,
+            "overall_f1": 0.4721
+          }
+        }
+      },
+      "real_session": {
+        "off": {
+          "n_truth": 988,
+          "n_model": 880,
+          "n_matched": 581,
+          "recall": 0.5881,
+          "precision": 0.6602,
+          "f1": 0.6221,
+          "fragmentation": 0.8907,
+          "class_acc": 0.1859,
+          "az_mae": 28.1293,
+          "front_back_rate": 0.1138,
+          "dist_bin_acc": 0.4046,
+          "latency_ms_median": 590.3468,
+          "latency_ms_p90": 932.2553,
+          "mean_hop_ms": 25.811
+        },
+        "stage1_tf": {
+          "n_truth": 988,
+          "n_model": 842,
+          "n_matched": 567,
+          "recall": 0.5739,
+          "precision": 0.6734,
+          "f1": 0.6197,
+          "fragmentation": 0.8522,
+          "class_acc": 0.194,
+          "az_mae": 28.8122,
+          "front_back_rate": 0.1166,
+          "dist_bin_acc": 0.4014,
+          "latency_ms_median": 562.0081,
+          "latency_ms_p90": 924.6702,
+          "mean_hop_ms": 27.325
+        },
+        "stage2_neural": {
+          "n_truth": 988,
+          "n_model": 1021,
+          "n_matched": 603,
+          "recall": 0.6103,
+          "precision": 0.5906,
+          "f1": 0.6003,
+          "fragmentation": 1.0334,
+          "class_acc": 0.199,
+          "az_mae": 28.0219,
+          "front_back_rate": 0.1146,
+          "dist_bin_acc": 0.4203,
+          "latency_ms_median": 557.3222,
+          "latency_ms_p90": 917.8385,
+          "mean_hop_ms": 32.368
+        },
+        "both_tf_neural": {
+          "n_truth": 988,
+          "n_model": 831,
+          "n_matched": 565,
+          "recall": 0.5719,
+          "precision": 0.6799,
+          "f1": 0.6212,
+          "fragmentation": 0.8411,
+          "class_acc": 0.1858,
+          "az_mae": 28.6708,
+          "front_back_rate": 0.117,
+          "dist_bin_acc": 0.4029,
+          "latency_ms_median": 564.3488,
+          "latency_ms_p90": 924.6702,
+          "mean_hop_ms": 36.372
+        }
+      },
+      "peak_combined_vram_mb": 2555.7
+    }
+  }
+}

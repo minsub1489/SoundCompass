@@ -1,0 +1,10 @@
+{
+ "ms_per_chunk_mean": 5.238211770574708,
+ "ms_per_chunk_p95": 7.077830018533859,
+ "vram_peak_mb": NaN,
+ "chunks": 960,
+ "adapter": "gcc_phat",
+ "name": "gcc_phat_ild",
+ "device": "cuda",
+ "chunk_s": 1.0
+}

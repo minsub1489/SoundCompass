@@ -1,0 +1,422 @@
+[
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Ambience_RainTraffic",
+  "duration": 90.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Conversation",
+  "duration": 75.5
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Noise_AlarmClock",
+  "duration": 26.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Noise_CrowdDense",
+  "duration": 60.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Noise_CrowdWalla",
+  "duration": 60.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Noise_Helicopter",
+  "duration": 38.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Noise_Jackhammer",
+  "duration": 40.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Noise_PoliceSiren",
+  "duration": 26.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Noise_TrafficHorns",
+  "duration": 23.84000015258789
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/Loops/SW_Loop_Throw_FireBurning",
+  "duration": 20.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Ambience/SW_Ambience_RainCity",
+  "duration": 98.61516571044922
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Conversation/SW_Conversation_TwoPeople",
+  "duration": 73.30000305175781
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Door/SW_DoorClose",
+  "duration": 1.540708303451538
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Door/SW_DoorOpen",
+  "duration": 3.003000020980835
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Explosions/SW_Explosion_Bomb",
+  "duration": 7.849999904632568
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Explosions/SW_Explosion_Distant",
+  "duration": 5.440000057220459
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Explosions/SW_Explosion_Grenade",
+  "duration": 2.7100000381469727
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Explosions/SW_Explosion_Heavy",
+  "duration": 4.926979064941406
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Explosions/SW_Explosion_Large",
+  "duration": 3.7200000286102295
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Explosions/SW_Explosion_MediumBlast",
+  "duration": 4.619999885559082
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Concrete_1",
+  "duration": 0.30000001192092896
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Concrete_2",
+  "duration": 0.30000001192092896
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Concrete_3",
+  "duration": 0.3799999952316284
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Concrete_4",
+  "duration": 0.28999999165534973
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Concrete_5",
+  "duration": 0.30000001192092896
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Concrete_6",
+  "duration": 0.3799999952316284
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Gravel_1",
+  "duration": 0.3100000023841858
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Gravel_2",
+  "duration": 0.4099999964237213
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Gravel_3",
+  "duration": 0.3400000035762787
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Gravel_4",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Gravel_5",
+  "duration": 0.28999999165534973
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Gravel_6",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Heels_1",
+  "duration": 0.3199999928474426
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Heels_2",
+  "duration": 0.3199999928474426
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Heels_3",
+  "duration": 0.33000001311302185
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Heels_4",
+  "duration": 0.30000001192092896
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Heels_5",
+  "duration": 0.3100000023841858
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Heels_6",
+  "duration": 0.28999999165534973
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Wood_1",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Wood_2",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Wood_3",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Wood_4",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Wood_5",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Footsteps/SW_Footstep_Wood_6",
+  "duration": 0.6000000238418579
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Glass/SW_Glass_Break_1",
+  "duration": 0.6899999976158142
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Glass/SW_Glass_Break_2",
+  "duration": 1.75
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Glass/SW_Glass_Break_3",
+  "duration": 3.430000066757202
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Glass/SW_Glass_Break_4",
+  "duration": 3.4600000381469727
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Auto_AK47_LongBurst",
+  "duration": 1.3600000143051147
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Auto_AK47_ShortBurst",
+  "duration": 0.9700000286102295
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Auto_PPSh_Burst",
+  "duration": 0.8700000047683716
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Auto_SMG_M45_Burst",
+  "duration": 0.9399999976158142
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Pistol_1911",
+  "duration": 0.7099999785423279
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Pistol_WaltherPPQ",
+  "duration": 0.5099999904632568
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Revolver_SW642",
+  "duration": 0.5099999904632568
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Rifle_AR15",
+  "duration": 0.800000011920929
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Rifle_MosinNagant",
+  "duration": 0.49000000953674316
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Gunshots/SW_Gun_Shotgun_Model12",
+  "duration": 0.9599999785423279
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Items/SW_Item_Bandage_1",
+  "duration": 3.928375005722046
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Items/SW_Item_Bandage_2",
+  "duration": 3.8850417137145996
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Items/SW_Item_Medkit_1",
+  "duration": 5.539937496185303
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Items/SW_Item_Medkit_2",
+  "duration": 4.841812610626221
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Noise/SW_DogBark_1",
+  "duration": 4.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Noise/SW_DogBark_Big_1",
+  "duration": 2.140000104904175
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Noise/SW_DogBark_Big_2",
+  "duration": 1.649999976158142
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Noise/SW_DogBark_Big_3",
+  "duration": 0.7699999809265137
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Noise/SW_DogBark_Big_4",
+  "duration": 0.9700000286102295
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Noise/SW_FireAlarmBell",
+  "duration": 6.489999771118164
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_BottleShatter",
+  "duration": 1.3641458749771118
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_Bounce_1",
+  "duration": 0.800000011920929
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_Bounce_2",
+  "duration": 0.800000011920929
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_Bounce_3",
+  "duration": 0.7599999904632568
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_FireWhoosh",
+  "duration": 3.7971251010894775
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_Flashbang",
+  "duration": 3.3399999141693115
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_PinPull",
+  "duration": 0.8823750019073486
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_SmokeHiss",
+  "duration": 8.377083778381348
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Throwables/SW_Throw_Whoosh",
+  "duration": 1.3346874713897705
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Upstairs/SW_Upstairs_BallBounce",
+  "duration": 5.599999904632568
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Upstairs/SW_Upstairs_ChairScrape",
+  "duration": 4.0
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Upstairs/SW_Upstairs_FurnitureMove",
+  "duration": 2.9649791717529297
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Upstairs/SW_Upstairs_Hammering",
+  "duration": 5.050000190734863
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Upstairs/SW_Upstairs_Stomping",
+  "duration": 5.070000171661377
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Upstairs/SW_Upstairs_TableMove",
+  "duration": 3.2090625762939453
+ },
+ {
+  "type": "SoundWave",
+  "path": "/Game/SoundTest/Audio/OneShots/Upstairs/SW_Upstairs_Thud",
+  "duration": 0.9101874828338623
+ }
+]

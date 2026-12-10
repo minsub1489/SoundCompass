@@ -1,0 +1,10 @@
+{
+ "ms_per_chunk_mean": 10.990990998689085,
+ "ms_per_chunk_p95": 18.196585041005164,
+ "vram_peak_mb": 42.04736328125,
+ "chunks": 100,
+ "adapter": "head_efficientat_mn10_game",
+ "name": "efficientat_mn10 + game-data head",
+ "device": "cuda",
+ "chunk_s": 1.0
+}

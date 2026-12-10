@@ -1,5 +1,5 @@
 """EfficientAT mn10 (AudioSet) embedding + a head trained on the public scenes plus UE game sounds
-(Saved/ModelEval/diagnosis/train_game_head.py). Class only: the top class, plus up to two more over 0.5.
+(HaloOverlay/training/diagnosis/train_game_head.py). Class only: the top class, plus up to two more over 0.5.
 
 The head (weights/efficientat_mn10_game.pt, 1 MB) is in the repository. The mn10 backbone (20 MB) is downloaded once
 from the EfficientAT GitHub release into the torch hub cache on first use.
@@ -39,7 +39,7 @@ class _BaseEfficientATAdapter:
             pad_seconds = float(ck.get("crop_s", 1.0))
         self.pad_seconds = float(pad_seconds)
         self._target_samples = int(round(self.pad_seconds * SR))
-        # same layers as Saved/ModelEval/train_head.py head_model
+        # same layers as HaloOverlay/training/train_head.py head_model
         self.head = torch.nn.Sequential(
             torch.nn.LayerNorm(ck["dim"]),
             torch.nn.Dropout(0.2),

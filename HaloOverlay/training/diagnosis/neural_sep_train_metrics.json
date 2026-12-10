@@ -1,0 +1,10 @@
+{
+  "best_epoch": 12,
+  "best_mean_sisdri": 4.539666666666667,
+  "val_sisdri": {
+    "2src_same": 4.907,
+    "2src_diff": 4.867,
+    "3src": 3.845,
+    "1src_out_sdr": 28.079
+  }
+}

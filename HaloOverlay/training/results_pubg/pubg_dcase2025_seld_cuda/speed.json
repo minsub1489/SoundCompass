@@ -1,0 +1,10 @@
+{
+ "ms_per_chunk_mean": 2.7616514072804925,
+ "ms_per_chunk_p95": 4.2299049920984535,
+ "vram_peak_mb": 45.11279296875,
+ "chunks": 2132,
+ "adapter": "dcase2025_seld",
+ "name": "DCASE2025 stereo SELD baseline",
+ "device": "cuda",
+ "chunk_s": 1.0
+}

@@ -1,0 +1,10 @@
+{
+ "ms_per_chunk_mean": 30.125698077292128,
+ "ms_per_chunk_p95": 43.91016501176637,
+ "vram_peak_mb": 786.19921875,
+ "chunks": 2132,
+ "adapter": "head_clap_general",
+ "name": "CLAP larger_general + trained head",
+ "device": "cuda",
+ "chunk_s": 1.0
+}

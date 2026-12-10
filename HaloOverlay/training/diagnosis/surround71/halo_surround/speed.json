@@ -1,0 +1,10 @@
+{
+ "ms_per_chunk_mean": 6.0985508333396865,
+ "ms_per_chunk_p95": 6.709994996344903,
+ "vram_peak_mb": NaN,
+ "chunks": 600,
+ "adapter": "halo_surround",
+ "name": "halo surround energy vectors",
+ "device": "cpu",
+ "chunk_s": 1.0
+}

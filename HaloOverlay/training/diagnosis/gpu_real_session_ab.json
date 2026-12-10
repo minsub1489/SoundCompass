@@ -1,0 +1,297 @@
+{
+  "head_efficientat_mn10_game": {
+    "n_truth": 988,
+    "n_model": 980,
+    "n_matched": 610,
+    "recall": 0.6174089068825911,
+    "precision": 0.6224489795918368,
+    "f1": 0.6199186991869919,
+    "fragmentation": 0.9919028340080972,
+    "class_acc": 0.2262295081967213,
+    "az_mae": 27.867452413226236,
+    "front_back_rate": 0.11330049261083744,
+    "dist_bin_acc": 0.38047138047138046,
+    "latency_ms_median": 683.3122499519959,
+    "latency_ms_p90": 950.8311999961734,
+    "per_class": {
+      "Alarm": {
+        "n_truth": 40,
+        "n_pred": 154,
+        "n_matched": 26,
+        "n_correct": 14,
+        "recall": 0.35,
+        "precision": 0.09090909090909091,
+        "f1": 0.14432989690721648
+      },
+      "Dog": {
+        "n_truth": 0,
+        "n_pred": 65,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Door": {
+        "n_truth": 61,
+        "n_pred": 80,
+        "n_matched": 51,
+        "n_correct": 26,
+        "recall": 0.4262295081967213,
+        "precision": 0.325,
+        "f1": 0.36879432624113473
+      },
+      "Explosion": {
+        "n_truth": 31,
+        "n_pred": 49,
+        "n_matched": 17,
+        "n_correct": 3,
+        "recall": 0.0967741935483871,
+        "precision": 0.061224489795918366,
+        "f1": 0.075
+      },
+      "Fire": {
+        "n_truth": 0,
+        "n_pred": 2,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Footstep": {
+        "n_truth": 405,
+        "n_pred": 54,
+        "n_matched": 303,
+        "n_correct": 51,
+        "recall": 0.1259259259259259,
+        "precision": 0.9444444444444444,
+        "f1": 0.22222222222222218
+      },
+      "GlassBreak": {
+        "n_truth": 52,
+        "n_pred": 35,
+        "n_matched": 33,
+        "n_correct": 8,
+        "recall": 0.15384615384615385,
+        "precision": 0.22857142857142856,
+        "f1": 0.18390804597701152
+      },
+      "Gunshot": {
+        "n_truth": 69,
+        "n_pred": 153,
+        "n_matched": 1,
+        "n_correct": 1,
+        "recall": 0.014492753623188406,
+        "precision": 0.006535947712418301,
+        "f1": 0.009009009009009009
+      },
+      "Impact": {
+        "n_truth": 0,
+        "n_pred": 9,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Item": {
+        "n_truth": 0,
+        "n_pred": 103,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Other": {
+        "n_truth": 236,
+        "n_pred": 0,
+        "n_matched": 110,
+        "n_correct": 0,
+        "recall": 0.0,
+        "precision": NaN,
+        "f1": NaN
+      },
+      "Reload": {
+        "n_truth": 0,
+        "n_pred": 39,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Throwable": {
+        "n_truth": 93,
+        "n_pred": 153,
+        "n_matched": 69,
+        "n_correct": 35,
+        "recall": 0.3763440860215054,
+        "precision": 0.22875816993464052,
+        "f1": 0.28455284552845533
+      },
+      "Vehicle": {
+        "n_truth": 1,
+        "n_pred": 4,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "f1": 0.0
+      },
+      "Voice": {
+        "n_truth": 0,
+        "n_pred": 80,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      }
+    }
+  },
+  "head_gpu_ensemble": {
+    "n_truth": 988,
+    "n_model": 880,
+    "n_matched": 581,
+    "recall": 0.5880566801619433,
+    "precision": 0.6602272727272728,
+    "f1": 0.6220556745182012,
+    "fragmentation": 0.8906882591093117,
+    "class_acc": 0.18588640275387264,
+    "az_mae": 28.12927166794121,
+    "front_back_rate": 0.11379310344827587,
+    "dist_bin_acc": 0.4045936395759717,
+    "latency_ms_median": 590.3467999887653,
+    "latency_ms_p90": 932.255299994722,
+    "per_class": {
+      "Alarm": {
+        "n_truth": 40,
+        "n_pred": 26,
+        "n_matched": 27,
+        "n_correct": 0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "f1": 0.0
+      },
+      "Dog": {
+        "n_truth": 0,
+        "n_pred": 180,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Door": {
+        "n_truth": 61,
+        "n_pred": 114,
+        "n_matched": 51,
+        "n_correct": 29,
+        "recall": 0.47540983606557374,
+        "precision": 0.2543859649122807,
+        "f1": 0.33142857142857146
+      },
+      "Explosion": {
+        "n_truth": 31,
+        "n_pred": 14,
+        "n_matched": 15,
+        "n_correct": 1,
+        "recall": 0.03225806451612903,
+        "precision": 0.07142857142857142,
+        "f1": 0.044444444444444446
+      },
+      "Footstep": {
+        "n_truth": 405,
+        "n_pred": 30,
+        "n_matched": 292,
+        "n_correct": 27,
+        "recall": 0.06666666666666667,
+        "precision": 0.9,
+        "f1": 0.12413793103448276
+      },
+      "GlassBreak": {
+        "n_truth": 52,
+        "n_pred": 86,
+        "n_matched": 34,
+        "n_correct": 24,
+        "recall": 0.46153846153846156,
+        "precision": 0.27906976744186046,
+        "f1": 0.3478260869565218
+      },
+      "Gunshot": {
+        "n_truth": 69,
+        "n_pred": 91,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "f1": 0.0
+      },
+      "Impact": {
+        "n_truth": 0,
+        "n_pred": 39,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Item": {
+        "n_truth": 0,
+        "n_pred": 51,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Other": {
+        "n_truth": 236,
+        "n_pred": 0,
+        "n_matched": 102,
+        "n_correct": 0,
+        "recall": 0.0,
+        "precision": NaN,
+        "f1": NaN
+      },
+      "Reload": {
+        "n_truth": 0,
+        "n_pred": 113,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      },
+      "Throwable": {
+        "n_truth": 93,
+        "n_pred": 71,
+        "n_matched": 60,
+        "n_correct": 27,
+        "recall": 0.2903225806451613,
+        "precision": 0.38028169014084506,
+        "f1": 0.32926829268292684
+      },
+      "Vehicle": {
+        "n_truth": 1,
+        "n_pred": 37,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "f1": 0.0
+      },
+      "Voice": {
+        "n_truth": 0,
+        "n_pred": 28,
+        "n_matched": 0,
+        "n_correct": 0,
+        "recall": NaN,
+        "precision": 0.0,
+        "f1": NaN
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "stage1": {
+    "updated": false,
+    "baseline": {
+      "val_top1": 0.66,
+      "val_mf1": 0.584,
+      "collect_test_top1_1s": 0.5759,
+      "collect_test_top1_025s": 0.3508
+    },
+    "adapted": {
+      "val_top1": 0.66,
+      "val_mf1": 0.584,
+      "collect_test_top1_1s": 0.5759,
+      "collect_test_top1_025s": 0.3508
+    }
+  },
+  "stage2": {
+    "epoch": 10,
+    "sad_threshold": 0.22,
+    "syn_val_top1": 0.5164,
+    "ue_tail_top1": 0.9216,
+    "az_mae_360": 41.52,
+    "ckpt_bytes": 317418411
+  },
+  "n_pseudo": 173
+}

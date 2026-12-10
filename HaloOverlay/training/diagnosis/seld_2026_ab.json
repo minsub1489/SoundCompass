@@ -1,0 +1,433 @@
+{
+  "frame_stereo_seld_cpu_ms": 21.44,
+  "systems": {
+    "1_eat_game_plus_gcc": {
+      "val": {
+        "top1": 0.5108,
+        "macro_f1": 0.4233,
+        "zt_fpr": 0.7321
+      },
+      "test2": {
+        "binaural": {
+          "single_acc": 0.5375,
+          "bg_acc": 0.4313,
+          "multi_acc": 0.5469,
+          "overall_acc": 0.5052,
+          "macro_f1": 0.4213,
+          "multi_recall": 0.4017,
+          "single_az_mae": 18.53,
+          "multi_az_mae": 50.55,
+          "dist_mae": NaN
+        },
+        "pan": {
+          "single_acc": 0.5125,
+          "bg_acc": 0.4156,
+          "multi_acc": 0.5594,
+          "overall_acc": 0.4958,
+          "macro_f1": 0.4176,
+          "multi_recall": 0.3894,
+          "single_az_mae": 10.4,
+          "multi_az_mae": 44.66,
+          "dist_mae": NaN
+        },
+        "sadie": {
+          "single_acc": 0.5281,
+          "bg_acc": 0.4313,
+          "multi_acc": 0.5437,
+          "overall_acc": 0.501,
+          "macro_f1": 0.4176,
+          "multi_recall": 0.3918,
+          "single_az_mae": 30.46,
+          "multi_az_mae": 54.95,
+          "dist_mae": NaN
+        }
+      },
+      "collect_test": {
+        "top1_1s": 0.6283,
+        "top1_025s": 0.4346
+      },
+      "real_session": {
+        "n_matched": 611,
+        "recall": 0.6184,
+        "precision": 0.6714,
+        "f1": 0.6438,
+        "class_acc": 0.234,
+        "class_acc_excl_other": 0.2843,
+        "absent_class_fps": 293,
+        "az_mae": 28.21,
+        "dist_bin_acc": 0.3479,
+        "latency_ms_median": 718.1,
+        "mean_hop_ms": 20.05,
+        "key_classes": {
+          "Gunshot": {
+            "truth": 69,
+            "pred": 115,
+            "correct": 0,
+            "f1": 0.0
+          },
+          "Footstep": {
+            "truth": 405,
+            "pred": 58,
+            "correct": 55,
+            "f1": 0.238
+          },
+          "Door": {
+            "truth": 61,
+            "pred": 78,
+            "correct": 30,
+            "f1": 0.432
+          },
+          "GlassBreak": {
+            "truth": 52,
+            "pred": 40,
+            "correct": 8,
+            "f1": 0.174
+          },
+          "Throwable": {
+            "truth": 93,
+            "pred": 140,
+            "correct": 29,
+            "f1": 0.249
+          },
+          "Alarm": {
+            "truth": 40,
+            "pred": 128,
+            "correct": 16,
+            "f1": 0.19
+          },
+          "Explosion": {
+            "truth": 31,
+            "pred": 56,
+            "correct": 5,
+            "f1": 0.115
+          }
+        }
+      },
+      "bench": {
+        "k1_ms": 25.36,
+        "vram_mb": 90.2
+      }
+    },
+    "2_gpu_ensemble_plus_gcc": {
+      "val": {
+        "top1": 0.6308,
+        "macro_f1": 0.4708,
+        "zt_fpr": 0.7054
+      },
+      "test2": {
+        "binaural": {
+          "single_acc": 0.6719,
+          "bg_acc": 0.525,
+          "multi_acc": 0.6438,
+          "overall_acc": 0.6135,
+          "macro_f1": 0.4837,
+          "multi_recall": 0.5056,
+          "single_az_mae": 18.53,
+          "multi_az_mae": 50.55,
+          "dist_mae": NaN
+        },
+        "pan": {
+          "single_acc": 0.6594,
+          "bg_acc": 0.5375,
+          "multi_acc": 0.6625,
+          "overall_acc": 0.6198,
+          "macro_f1": 0.4928,
+          "multi_recall": 0.4932,
+          "single_az_mae": 10.4,
+          "multi_az_mae": 44.66,
+          "dist_mae": NaN
+        },
+        "sadie": {
+          "single_acc": 0.65,
+          "bg_acc": 0.55,
+          "multi_acc": 0.6187,
+          "overall_acc": 0.6062,
+          "macro_f1": 0.482,
+          "multi_recall": 0.4784,
+          "single_az_mae": 30.46,
+          "multi_az_mae": 54.95,
+          "dist_mae": NaN
+        }
+      },
+      "collect_test": {
+        "top1_1s": 0.5812,
+        "top1_025s": 0.4241
+      },
+      "real_session": {
+        "n_matched": 567,
+        "recall": 0.5739,
+        "precision": 0.6734,
+        "f1": 0.6197,
+        "class_acc": 0.194,
+        "class_acc_excl_other": 0.2345,
+        "absent_class_fps": 383,
+        "az_mae": 28.81,
+        "dist_bin_acc": 0.4014,
+        "latency_ms_median": 562.0,
+        "mean_hop_ms": 28.74,
+        "key_classes": {
+          "Gunshot": {
+            "truth": 69,
+            "pred": 76,
+            "correct": 0,
+            "f1": 0.0
+          },
+          "Footstep": {
+            "truth": 405,
+            "pred": 27,
+            "correct": 27,
+            "f1": 0.125
+          },
+          "Door": {
+            "truth": 61,
+            "pred": 109,
+            "correct": 28,
+            "f1": 0.329
+          },
+          "GlassBreak": {
+            "truth": 52,
+            "pred": 90,
+            "correct": 25,
+            "f1": 0.352
+          },
+          "Throwable": {
+            "truth": 93,
+            "pred": 71,
+            "correct": 25,
+            "f1": 0.305
+          },
+          "Alarm": {
+            "truth": 40,
+            "pred": 32,
+            "correct": 2,
+            "f1": 0.056
+          },
+          "Explosion": {
+            "truth": 31,
+            "pred": 17,
+            "correct": 3,
+            "f1": 0.125
+          }
+        }
+      },
+      "bench": {
+        "k1_ms": 32.13,
+        "vram_mb": 845.9
+      }
+    },
+    "3_frame_stereo_seld_joint": {
+      "val": {
+        "top1": 0.4483,
+        "macro_f1": 0.426,
+        "zt_fpr": 0.0357
+      },
+      "test2": {
+        "binaural": {
+          "single_acc": 0.5156,
+          "bg_acc": 0.3812,
+          "multi_acc": 0.475,
+          "overall_acc": 0.4573,
+          "macro_f1": 0.417,
+          "multi_recall": 0.3449,
+          "single_az_mae": 12.23,
+          "multi_az_mae": 35.85,
+          "dist_mae": 6.42
+        },
+        "pan": {
+          "single_acc": 0.4719,
+          "bg_acc": 0.3313,
+          "multi_acc": 0.475,
+          "overall_acc": 0.426,
+          "macro_f1": 0.3901,
+          "multi_recall": 0.3177,
+          "single_az_mae": 13.63,
+          "multi_az_mae": 34.31,
+          "dist_mae": 8.32
+        },
+        "sadie": {
+          "single_acc": 0.4906,
+          "bg_acc": 0.3875,
+          "multi_acc": 0.4875,
+          "overall_acc": 0.4552,
+          "macro_f1": 0.4028,
+          "multi_recall": 0.3288,
+          "single_az_mae": 17.87,
+          "multi_az_mae": 36.39,
+          "dist_mae": 7.3
+        }
+      },
+      "collect_test": {
+        "top1_1s": 0.5759,
+        "top1_025s": 0.3508
+      },
+      "real_session": {
+        "n_matched": 124,
+        "recall": 0.1255,
+        "precision": 0.5611,
+        "f1": 0.2051,
+        "class_acc": 0.2903,
+        "class_acc_excl_other": 0.3051,
+        "absent_class_fps": 15,
+        "az_mae": 34.6,
+        "dist_bin_acc": 0.6613,
+        "latency_ms_median": 675.6,
+        "mean_hop_ms": 3.85,
+        "key_classes": {
+          "Gunshot": {
+            "truth": 69,
+            "pred": 59,
+            "correct": 0,
+            "f1": 0.0
+          },
+          "Footstep": {
+            "truth": 405,
+            "pred": 75,
+            "correct": 29,
+            "f1": 0.121
+          },
+          "Door": {
+            "truth": 61,
+            "pred": 12,
+            "correct": 1,
+            "f1": 0.027
+          },
+          "GlassBreak": {
+            "truth": 52,
+            "pred": 5,
+            "correct": 1,
+            "f1": 0.035
+          },
+          "Throwable": {
+            "truth": 93,
+            "pred": 30,
+            "correct": 1,
+            "f1": 0.016
+          },
+          "Alarm": {
+            "truth": 40,
+            "pred": 25,
+            "correct": 4,
+            "f1": 0.123
+          },
+          "Explosion": {
+            "truth": 31,
+            "pred": 0,
+            "correct": 0,
+            "f1": null
+          }
+        }
+      },
+      "bench": {
+        "k1_ms": 2.72,
+        "vram_mb": 54.3
+      }
+    },
+    "4_hybrid_seld_plus_gpu_ens": {
+      "val": {
+        "top1": 0.565,
+        "macro_f1": 0.5003,
+        "zt_fpr": 0.0357
+      },
+      "test2": {
+        "binaural": {
+          "single_acc": 0.6438,
+          "bg_acc": 0.5094,
+          "multi_acc": 0.6187,
+          "overall_acc": 0.5906,
+          "macro_f1": 0.4999,
+          "multi_recall": 0.4203,
+          "single_az_mae": 12.03,
+          "multi_az_mae": 37.93,
+          "dist_mae": 6.41
+        },
+        "pan": {
+          "single_acc": 0.625,
+          "bg_acc": 0.475,
+          "multi_acc": 0.6031,
+          "overall_acc": 0.5677,
+          "macro_f1": 0.4893,
+          "multi_recall": 0.3943,
+          "single_az_mae": 13.74,
+          "multi_az_mae": 36.83,
+          "dist_mae": 8.27
+        },
+        "sadie": {
+          "single_acc": 0.6156,
+          "bg_acc": 0.4969,
+          "multi_acc": 0.5813,
+          "overall_acc": 0.5646,
+          "macro_f1": 0.4933,
+          "multi_recall": 0.3956,
+          "single_az_mae": 17.87,
+          "multi_az_mae": 38.78,
+          "dist_mae": 7.23
+        }
+      },
+      "collect_test": {
+        "top1_1s": 0.6126,
+        "top1_025s": 0.3979
+      },
+      "real_session": {
+        "n_matched": 188,
+        "recall": 0.1903,
+        "precision": 0.5208,
+        "f1": 0.2787,
+        "class_acc": 0.3777,
+        "class_acc_excl_other": 0.4011,
+        "absent_class_fps": 50,
+        "az_mae": 32.08,
+        "dist_bin_acc": 0.6915,
+        "latency_ms_median": 686.9,
+        "mean_hop_ms": 9.99,
+        "key_classes": {
+          "Gunshot": {
+            "truth": 69,
+            "pred": 44,
+            "correct": 0,
+            "f1": 0.0
+          },
+          "Footstep": {
+            "truth": 405,
+            "pred": 112,
+            "correct": 47,
+            "f1": 0.182
+          },
+          "Door": {
+            "truth": 61,
+            "pred": 60,
+            "correct": 5,
+            "f1": 0.083
+          },
+          "GlassBreak": {
+            "truth": 52,
+            "pred": 18,
+            "correct": 9,
+            "f1": 0.257
+          },
+          "Throwable": {
+            "truth": 93,
+            "pred": 49,
+            "correct": 4,
+            "f1": 0.056
+          },
+          "Alarm": {
+            "truth": 40,
+            "pred": 25,
+            "correct": 6,
+            "f1": 0.185
+          },
+          "Explosion": {
+            "truth": 31,
+            "pred": 3,
+            "correct": 0,
+            "f1": 0.0
+          }
+        }
+      },
+      "bench": {
+        "k1_ms": 9.58,
+        "vram_mb": 845.9
+      }
+    }
+  }
+}

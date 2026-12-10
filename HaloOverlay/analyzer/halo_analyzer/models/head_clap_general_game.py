@@ -1,5 +1,5 @@
 """LAION CLAP larger_general (48 kHz) embedding + a head trained on the public scenes plus UE game sounds
-(Saved/ModelEval/diagnosis/train_game_head.py). Class only: the top class, plus up to two more over 0.5.
+(HaloOverlay/training/diagnosis/train_game_head.py). Class only: the top class, plus up to two more over 0.5.
 
 The head (weights/clap_general_game.pt, 0.5 MB) is in the repository. The CLAP backbone (740 MB, Apache-2.0) is
 downloaded once from Hugging Face on first use.
@@ -16,7 +16,7 @@ REPO = "laion/larger_clap_general"
 
 
 def head_model(dim: int, n_classes: int) -> torch.nn.Sequential:
-    """Same layers as Saved/ModelEval/train_head.py head_model, with the class count read from the checkpoint."""
+    """Same layers as HaloOverlay/training/train_head.py head_model, with the class count read from the checkpoint."""
     return torch.nn.Sequential(torch.nn.LayerNorm(dim), torch.nn.Dropout(0.2), torch.nn.Linear(dim, 256),
                                torch.nn.GELU(), torch.nn.Dropout(0.2), torch.nn.Linear(256, n_classes))
 

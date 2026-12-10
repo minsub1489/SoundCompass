@@ -1,7 +1,7 @@
 """python -m halo_analyzer --input loopback|<wav> --classifier auto --spatial gcc_phat|none --ports 47800[,47801]
 
 The default classifier is EfficientAT mn10 with a head trained on the public scenes plus sounds rendered by UE
-(Saved/ModelEval/diagnosis/train_game_head.py); about 11 ms a window on CUDA, 36 ms on CPU. CLAP larger_general with the
+(HaloOverlay/training/diagnosis/train_game_head.py); about 11 ms a window on CUDA, 36 ms on CPU. CLAP larger_general with the
 same kind of head is available with --classifier head_clap_general_game (42 ms on CUDA, 344 ms on CPU); it scored higher
 on the synthetic scenes but tracked the Lvl_HaloTest map worse, so it is not the default.
 """

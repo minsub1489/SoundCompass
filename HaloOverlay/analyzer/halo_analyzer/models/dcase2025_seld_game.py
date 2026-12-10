@@ -1,6 +1,6 @@
 """Fine-tuned DCASE 2025 stereo SELD spatial + class adapter for game audio.
 
-Trained on 6,000 stereo game scenes (Saved/ModelEval/diagnosis/train_phase3_seld.py) from the DCASE 2025
+Trained on 6,000 stereo game scenes (HaloOverlay/training/diagnosis/train_phase3_seld.py) from the DCASE 2025
 SELDnet stereo baseline. Outputs predicted class, azimuth (deg, 0=front, +90=right), and distance (m),
 plus per-class activity scores so it can serve as --spatial dcase2025_seld_game or joint SELD.
 """

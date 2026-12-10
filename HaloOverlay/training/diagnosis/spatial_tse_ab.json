@@ -1,0 +1,23 @@
+{
+  "n_params": 3074308,
+  "ckpt_bytes": 12324878,
+  "latency": {
+    "k1_ms": 3.61,
+    "k2_ms": 4.81,
+    "k3_ms": 5.61
+  },
+  "dsp_test2_multi": {
+    "name": "DSP separate_stereo_tf",
+    "multi_acc": 0.7094,
+    "macro_f1": 0.5301,
+    "multi_recall": 0.5155
+  },
+  "tse_test2_multi": {
+    "name": "SpatialTSE (FiLM UNet)",
+    "multi_acc": 0.5562,
+    "macro_f1": 0.4085,
+    "multi_recall": 0.382
+  },
+  "beats_dsp": false,
+  "saved_to_repo_weights": false
+}

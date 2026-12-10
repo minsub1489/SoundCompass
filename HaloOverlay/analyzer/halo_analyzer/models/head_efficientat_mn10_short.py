@@ -1,6 +1,6 @@
 """Short-window (1 s) EfficientAT mn10 embedding + game-data MLP head.
 
-Trained on 1.0 s audio crops without 10 s zero-padding (Saved/ModelEval/diagnosis/train_phase3_short_efficientat.py).
+Trained on 1.0 s audio crops without 10 s zero-padding (HaloOverlay/training/diagnosis/train_phase3_short_efficientat.py).
 Exposes the same predict / predict_batch / CUDA Graph FP16 interface as head_efficientat_mn10_game.
 """
 from pathlib import Path
