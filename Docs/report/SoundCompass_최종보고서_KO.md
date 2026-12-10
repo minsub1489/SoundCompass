@@ -107,7 +107,7 @@ UE 혼잡 맵(Lvl_HaloTest)의 동일한 48 kHz 스테레오 출력(106초)으�
 
 ## 4. 기술 구현 및 기여 (Technical Implementation & Contribution)
 
-분석기와 오버레이는 로컬 UDP(JSON, 기본 포트 47800)로 연결하였다. C++20, Win32, Direct3D 11, DirectComposition, Direct2D로 만든 투명 오버레이는 마우스 클릭을 통과시켜 게임 조작을 유지한다. 아이콘은 15종이며 기본색, 적록색각 이상 대응 2종, 청황색각 이상 대응, 고대비 모드의 5종 팔레트를 제공한다. 직접 제작한 3인칭 슈팅(TPS) 게임 환경에서 시연하였고(그림 3), 음원 정답을 기록하는 Three.js/Web Audio 기반 시험 환경(WebTestbed)도 구축하였다.
+분석기와 오버레이는 로컬 UDP(JSON, 기본 포트 47800)로 연결하였다. C++20, Win32, Direct3D 11, DirectComposition, Direct2D로 만든 투명 오버레이는 마우스 클릭을 통과시켜 게임 조작을 유지한다. 아이콘은 15종이며 기본색, 적록색각 이상 대응 2종, 청황색각 이상 대응, 고대비 모드의 5종 팔레트를 제공한다. 직접 제작한 3인칭 슈팅(TPS) 게임 환경에서 시연하였다(그림 3).
 
 [그림 3. 3인칭 슈팅 게임 환경에 적용한 SoundCompass]
 
