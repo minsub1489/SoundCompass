@@ -16,7 +16,7 @@
 SoundCompass/
 ├─ Game/          Unreal Engine 5.8 프로젝트
 ├─ HaloOverlay/   외부 오버레이: 분석기, 오버레이 창, 실험 도구, 모델 학습 코드
-└─ Docs/          최종 보고서·발표 자료, 문서, 참고 논문, 시연 영상
+└─ Docs/          최종 보고서·발표 자료, 문서, 실험 그래프, 시연 영상
 ```
 
 | 경로 | 내용 |
@@ -45,7 +45,7 @@ SoundCompass/
 - 오버레이 단축키는 Ctrl+Alt+L(라벨), Ctrl+Alt+V(표시/숨김), Ctrl+Alt+B(중요 소리 선별), Ctrl+Alt+Q(종료)입니다. 색각 이상 팔레트(`deuteranopia`, `protanopia`, `tritanopia`)를 지원합니다.
 - UE 콘솔에서 `SoundCompass.ExternalOverlay 1`을 켜면 엔진이 아는 정답 위치를 `src: "ue"`로 보냅니다. 분석기 출력과 정답을 비교할 때 씁니다.
 
-저장소에는 15 MB 미만의 기본 가중치만 들어 있습니다. 대용량 체크포인트가 없는 환경에서는 분석기가 저장소에 있는 가중치와 DSP 방식으로 자동 전환합니다.
+저장소에는 15 MB 미만의 기본 가중치만 들어 있습니다. 대용량 체크포인트(`HaloOverlay/training/weights/`)가 없는 환경에서는 분석기가 저장소에 있는 가중치와 DSP 방식으로 자동 전환합니다.
 
 ## UE 프로젝트 (중간 발표 기준)
 

@@ -44,7 +44,7 @@ SOFTWARE.
 ### 게임 데이터 헤드
 
 - 파일: `HaloOverlay/analyzer/halo_analyzer/models/weights/efficientat_mn10_game.pt`(약 1 MB). 이 프로젝트에서 학습해 저장소에 포함했습니다.
-- 학습 코드는 저장소에 커밋되지 않은 `HaloOverlay/training/diagnosis/train_game_head.py`에 있었고, `Game/Saved/`는 Git 추적 대상이 아닙니다. 어댑터 설명은 "공개 장면과 언리얼로 렌더한 게임 소리"로 학습했다고 적고 있습니다.
+- 학습 코드는 `HaloOverlay/training/diagnosis/train_game_head.py`에 있습니다. 학습 데이터는 용량 때문에 Git 추적 대상이 아닙니다. 어댑터 설명은 "공개 장면과 언리얼로 렌더한 게임 소리"로 학습했다고 적고 있습니다.
 - 학습 데이터 출처는 `Docs/EXTERNAL_AUDIO_MODEL_SURVEY_KO.md`의 "게임 소리로 학습한 분류 헤드" 절에 FSD50K, ESC-50, UrbanSound8K, Epidemic Sound·Sonniss 효과음, Freesound CC0, HF 총성 데이터로 적혀 있습니다. 데이터셋별 라이선스와 표기 의무는 저장소에 정리되어 있지 않습니다. **확인 필요**
 - 학습 클립 목록과 원본 파일은 저장소에 포함되어 있지 않습니다.
 - 실험 결과와 데이터 설명은 `Docs/MODEL_EXPERIMENTS_KO.pdf`에 있습니다.
